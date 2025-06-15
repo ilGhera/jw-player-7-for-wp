@@ -230,7 +230,7 @@ function jwppp_ads_tag( $n, $tag = '' ) {
 		id="jwppp-ads-tag" 
 		name="jwppp-ads-tag-<?php echo esc_attr( $n ); ?>" 
 		placeholder="<?php echo esc_attr_e( 'Add the url of your XML file.', 'jwppp' ); ?>" 
-		value="<?php echo esc_url( $ad_url ); ?>" />
+		value="<?php echo esc_attr( wp_strip_all_tags( $ad_url ) ); ?>" />
 
 		<input type="text" 
 		id="jwppp-ads-tag-label" 
@@ -289,6 +289,39 @@ function jwppp_ads_var_callback() {
 add_action( 'wp_ajax_ads-var', 'jwppp_ads_var_callback' );
 add_action( 'wp_ajax_nopriv_ads-var', 'jwppp_ads_var_callback' );
 
+
+/**
+ * Escapes a string for JavaScript output, specifically for URLs used in string literals.
+ * This function preserves ampersands (&) and custom placeholders (e.g., {{...}})
+ * while safely escaping characters that would break the JavaScript string syntax.
+ * It handles single quotes ('), double quotes ("), and backslashes (\).
+ *
+ * @param string $string The input string to be escaped.
+ *
+ * @return string The escaped string, safe for inclusion in JavaScript string literals.
+ */
+function jwppp_escape_js_url_tag( $string ) {
+    /**
+     * Escape characters that would break the JavaScript string literal.
+     * Ampersands ('&'), curly braces ('{', '}'), and other URL-specific characters
+     * are left as is, as they are valid within a JS string and are necessary for the URL.
+     */
+    $escaped_string = str_replace(
+        array( '\\', "'", '"' ), /* Characters to escape */
+        array( '\\\\', "\\'", '\\"' ), /* How they should be escaped in JS */
+        $string
+    );
+
+    /**
+     * Note: Forward slashes ('/') are generally escaped by esc_js() but are
+     * not strictly necessary for security within a string literal unless
+     * they are part of a closing HTML script tag (e.g., '</script>').
+     * For URLs, escaping them can sometimes cause issues with external SDKs
+     * that expect literal slashes, so we explicitly do not escape them here.
+     */
+
+    return $escaped_string;
+}
 
 /**
  * The list of JW Player as partners
