@@ -1,7 +1,7 @@
 === JW Player for WordPress ===
 Contributors: ghera74
 Tags: jw player, jw player 7, jw player 8, jwplayer, jwplayer 7, jwplayer 8, video, embed video, youtube, video preroll, video chapters, video subtitles
-Version: 2.1.0
+Version: 2.1.2
 Requires at least: 5.0
 Tested up to: 6.8
 License: GPLv2
@@ -47,19 +47,26 @@ That’s it, you’re ready to go!
 == Changelog ==
 
 
-= 2.2.9 =
+= 2.1.2 =
+Release Date: 15 June 2025
+
+* Enhancement: Introduced support for dynamic ad tag URLs that utilize placeholders (e.g., {{page_url}}, {{random}}, {{post_id}})
+
+
+= 2.1.1 =
 Release Date: 12 June 2025
 
 * Enhancement : WordPress 6.8.1 support 
 * Update: Plugin Update Checker
 
+
 = 2.1.0 =
 Release Date: 15 June 2021
 
-* Enhancement : Different endpoints for single-videos and playlists
-* Enhancement : Set video poster-image as WordPress featured image
-* Enhancement : SEO improvements with schema markup
-* Enhancement : New switch buttons in plugin options page
+* Enhancement: Different endpoints for single-videos and playlists
+* Enhancement: Set video poster-image as WordPress featured image
+* Enhancement: SEO improvements with schema markup
+* Enhancement: New switch buttons in plugin options page
 * Bug fix: Thumbnails with different width in playlist carousel  
 * Bug fix: Quotation marks in sources labels
 
