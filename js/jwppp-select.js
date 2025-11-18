@@ -29,7 +29,7 @@ var JWPPPSelectContent = function() {
 				mediaId = null;
 				videoTitle = null;
 				$( '.jwppp-video-details-' + number ).empty();
-                $( '#_jwppp-cloud-playlist-' + number ).attr( 'value', '' );
+                $( '#_jwppp-cloud-playlist-' + number ).val( '' );
 
 			} else {
 
@@ -38,18 +38,21 @@ var JWPPPSelectContent = function() {
 
 			}
 
-			$( '#_jwppp-video-url-' + number + '.choose' ).attr( 'value', mediaId );
-			$( '#_jwppp-video-url-' + number + '.jwppp-url' ).attr( 'value', mediaId );
-			$( '#_jwppp-video-title-' + number ).attr( 'value', videoTitle );
-			$( '#_jwppp-video-title-' + number + '.jwppp-title' ).attr( 'value', videoTitle );
+			/*Update all URL inputs (both Choose and Add URL sections)*/
+			$( '#_jwppp-video-url-' + number + '.choose' ).val( mediaId );
+			$( '#_jwppp-video-url-' + number + '.jwppp-url' ).val( mediaId );
+
+			/*Update all title inputs in Choose section*/
+			$( 'input[type="text"]#_jwppp-video-title-' + number + '.jwppp-search-content' ).val( videoTitle );
+			$( 'input[type="hidden"]#_jwppp-video-title-' + number + '.choose' ).val( videoTitle );
 
 			/*Video details*/
 			if ( ! reset ) {
 
 				description = $( this ).data( 'description' );
 
-				$( '#_jwppp-video-description-' + number + '.choose' ).attr( 'value', description );
-				$( '#_jwppp-video-description-' + number + '.jwppp-description' ).attr( 'value', description );
+				$( '#_jwppp-video-description-' + number + '.choose' ).val( description );
+				$( '#_jwppp-video-description-' + number + '.jwppp-description' ).val( description );
 
 				if ( $( this ).hasClass( 'playlist-element' ) ) {
 					items = $( this ).data( 'videos' ) ? $( this ).data( 'videos' ) : '0';
@@ -66,9 +69,9 @@ var JWPPPSelectContent = function() {
 
 					$( '.jwppp-video-details-' + number ).append( '<span>Items</span>: ' + items + '<br>' );
 
-					$( '#_jwppp-playlist-items-' + number ).attr( 'value', items );
+					$( '#_jwppp-playlist-items-' + number + '.choose' ).val( items );
 
-                    $( '#_jwppp-cloud-playlist-' + number ).attr( 'value', 'yes' );
+                    $( '#_jwppp-cloud-playlist-' + number ).val( 'yes' );
 
 				} else {
 
@@ -96,11 +99,11 @@ var JWPPPSelectContent = function() {
 						$( '.jwppp-video-details-' + number ).append( '<span>Tags</span>: ' + tags + '<br>' );
 					}
 
-					$( '#_jwppp-video-duration-' + number ).attr( 'value', duration );
+					$( '#_jwppp-video-duration-' + number + '.choose' ).val( duration );
 
-					$( '#_jwppp-video-tags-' + number ).attr( 'value', tags );
+					$( '#_jwppp-video-tags-' + number + '.choose' ).val( tags );
 
-                    $( '#_jwppp-cloud-playlist-' + number ).attr( 'value', 'no' );
+                    $( '#_jwppp-cloud-playlist-' + number ).val( 'no' );
 
 				}
 
