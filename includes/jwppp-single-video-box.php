@@ -67,7 +67,10 @@ echo '<table class="widefat jwppp-' . esc_attr( $number ) . '" style="margin: 0.
 						$video_image = get_post_meta( $post_id, '_jwppp-video-image-' . $number, true );
 					} else {
 						$single_video_image = 'https://cdn.jwplayer.com/thumbs/' . $video_url . '-720.jpg';
-						if ( @getimagesize( $single_video_image ) ) {
+
+						// Check if image exists with low timeout to avoid slowdowns
+						$response = wp_remote_head( $single_video_image, array( 'timeout' => 2 ) );
+						if ( ! is_wp_error( $response ) && 200 === wp_remote_retrieve_response_code( $response ) ) {
 							$video_image = $single_video_image;
 						} else {
 							$video_image = plugin_dir_url( __DIR__ ) . 'images/playlist4.png';

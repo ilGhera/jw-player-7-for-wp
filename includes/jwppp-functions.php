@@ -1203,11 +1203,15 @@ function jwppp_get_poster_image( $post_id, $video ) {
     }
 
     /* If image exists */
-    if ( $image_url && @getimagesize( $image_url ) ) {
-
-        return $image_url;
-
+    // Check if image exists with low timeout to avoid slowdowns
+    if ( $image_url ) {
+        $response = wp_remote_head( $image_url, array( 'timeout' => 2 ) );
+        if ( ! is_wp_error( $response ) && 200 === wp_remote_retrieve_response_code( $response ) ) {
+            return $image_url;
+        }
     }
+
+    return false;
 
 }
 
