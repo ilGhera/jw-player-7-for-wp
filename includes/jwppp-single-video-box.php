@@ -66,12 +66,8 @@ echo '<table class="widefat jwppp-' . esc_attr( $number ) . '" style="margin: 0.
 					if ( $sh_video ) {
 						$video_image = get_post_meta( $post_id, '_jwppp-video-image-' . $number, true );
 					} else {
-						$single_video_image = 'https://cdn.jwplayer.com/thumbs/' . $video_url . '-720.jpg';
-						if ( @getimagesize( $single_video_image ) ) {
-							$video_image = $single_video_image;
-						} else {
-							$video_image = plugin_dir_url( __DIR__ ) . 'images/playlist4.png';
-						}
+						// For cloud videos, use the JW Player CDN thumbnail
+						$video_image = 'https://cdn.jwplayer.com/thumbs/' . $video_url . '-720.jpg';
 					}
 				}
 
