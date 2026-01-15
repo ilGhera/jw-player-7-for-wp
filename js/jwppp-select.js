@@ -74,8 +74,9 @@ var JWPPPSelectContent = function() {
 
 				} else {
 
-					if ( $( this ).data( 'duration' ) ) {
-						duration = new Date( $( this ).data( 'duration' ) * 1000 ).toISOString().substr( 11, 8 );
+					var rawDuration = $( this ).data( 'duration' );
+					if ( rawDuration && ! isNaN( rawDuration ) && isFinite( rawDuration ) && rawDuration > 0 ) {
+						duration = new Date( rawDuration * 1000 ).toISOString().substr( 11, 8 );
 					}
 
 					tags = $( this ).data( 'tags' );
