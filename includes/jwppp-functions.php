@@ -992,6 +992,10 @@ function jwppp_playlist_carousel( $player_id ) {
  */
 function jwppp_search_content_callback() {
 
+	if ( ! current_user_can( 'edit_posts' ) ) {
+		exit;
+	}
+
 	$api = new JWPPP_Dashboard_Api();
 
 	if ( isset( $_POST['number'], $_POST[ 'hidden-meta-box-nonce-' . $_POST['number'] ] ) ) {
@@ -1031,6 +1035,10 @@ add_action( 'wp_ajax_search-content', 'jwppp_search_content_callback' );
  * Fired when the select element is clicked
  */
 function jwppp_list_content_callback() {
+
+	if ( ! current_user_can( 'edit_posts' ) ) {
+		exit;
+	}
 
 	if ( isset( $_POST['number'], $_POST[ 'hidden-meta-box-nonce-' . $_POST['number'] ] ) ) {
 
@@ -1130,6 +1138,10 @@ add_action( 'wp_ajax_init-api', 'jwppp_list_content_callback' );
  * Fired when the "Show options" is clicked
  */
 function jwppp_get_player_callback() {
+
+	if ( ! current_user_can( 'edit_posts' ) ) {
+		exit;
+	}
 
 	if ( isset( $_POST['number'], $_POST[ 'hidden-meta-box-nonce-' . $_POST['number'] ] ) ) {
 
