@@ -12,6 +12,18 @@ function jwppp_video_chapters() {
 		/*Get the video informations*/
 		$id = isset( $_GET['id'] ) ? intval( $_GET['id'] ) : '';
 		$number = isset( $_GET['number'] ) ? intval( $_GET['number'] ) : '';
+		
+		if ( ! $id || ! $number ) {
+			status_header( 403 );
+			exit;
+		}
+
+		// Verifica che l'utente abbia almeno i permessi per leggere il post
+		if ( ! current_user_can( 'read_post', $id ) ) {
+			status_header( 403 );
+			exit;
+		}
+
 		$n_chapters = get_post_meta( $id, '_jwppp-chapters-number-' . $number, true );
 
 		if ( $id && $number && $n_chapters >= 1 ) {
