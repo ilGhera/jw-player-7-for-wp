@@ -9,33 +9,31 @@
  */
 function jwppp_ajax_remove_video_callback() {
 
-	if ( ! current_user_can( 'edit_posts' ) ) {
+	if ( ! isset( $_POST['hidden-nonce-remove-video'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['hidden-nonce-remove-video'] ) ), 'jwppp-nonce-remove-video' ) ) {
 		exit();
 	}
 
-	if ( isset( $_POST['hidden-nonce-remove-video'] ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['hidden-nonce-remove-video'] ) ), 'jwppp-nonce-remove-video' ) ) {
-		$post_id = isset( $_POST['post_id'] ) ? intval( $_POST['post_id'] ) : '';
-		$number  = isset( $_POST['number'] ) ? intval( $_POST['number'] ) : '';
-        $rebase  = isset( $_POST['rebase'] ) ? intval( $_POST['rebase'] ) : '';
+	$post_id = isset( $_POST['post_id'] ) ? intval( $_POST['post_id'] ) : '';
+	$number  = isset( $_POST['number'] ) ? intval( $_POST['number'] ) : '';
+	$rebase  = isset( $_POST['rebase'] ) ? intval( $_POST['rebase'] ) : '';
 
-		if ( $post_id && $number ) {
+	if ( ! $post_id || ! $number ) {
+		exit();
+	}
 
-			jwppp_db_delete_video( $post_id, $number );
+	// Verifica che l'utente abbia i permessi per modificare questo post specifico
+	if ( ! current_user_can( 'edit_post', $post_id ) ) {
+		exit();
+	}
 
-            if ( $rebase ) {
+	jwppp_db_delete_video( $post_id, $number );
 
-                jwppp_rebase_post_videos( $post_id, $number );
-
-                $post = get_post( $post_id );
-                jwppp_meta_box_callback( $post );
-
-            } else {
-
-                echo esc_html( wp_unslash( $number ) );
-
-            }
-
-		}
+	if ( $rebase ) {
+		jwppp_rebase_post_videos( $post_id, $number );
+		$post = get_post( $post_id );
+		jwppp_meta_box_callback( $post );
+	} else {
+		echo esc_html( wp_unslash( $number ) );
 	}
 
 	exit();

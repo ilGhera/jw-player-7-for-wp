@@ -992,38 +992,48 @@ function jwppp_playlist_carousel( $player_id ) {
  */
 function jwppp_search_content_callback() {
 
-	if ( ! current_user_can( 'edit_posts' ) ) {
-		exit;
+	if ( ! isset( $_POST['number'], $_POST[ 'hidden-meta-box-nonce-' . $_POST['number'] ] ) ) {
+		wp_die( 'Invalid request' );
+	}
+
+	$number = intval( $_POST['number'] );
+	$nonce  = sanitize_text_field( wp_unslash( $_POST[ 'hidden-meta-box-nonce-' . $number ] ) );
+
+	if ( ! wp_verify_nonce( $nonce, 'jwppp-meta-box-nonce-' . $number ) ) {
+		wp_die( 'Nonce verification failed' );
+	}
+
+	$post_id = isset( $_POST['post_id'] ) ? intval( $_POST['post_id'] ) : 0;
+	if ( ! $post_id ) {
+		$post_id = isset( $_POST['post_ID'] ) ? intval( $_POST['post_ID'] ) : 0;
+	}
+
+	if ( ! $post_id ) {
+		wp_die( 'Invalid post ID' );
+	}
+
+	// Verifica che l'utente abbia i permessi per modificare questo post specifico
+	if ( ! current_user_can( 'edit_post', $post_id ) ) {
+		wp_die( 'Insufficient permissions' );
 	}
 
 	$api = new JWPPP_Dashboard_Api();
+	$term = isset( $_POST['value'] ) ? sanitize_text_field( wp_unslash( $_POST['value'] ) ) : '';
 
-	if ( isset( $_POST['number'], $_POST[ 'hidden-meta-box-nonce-' . $_POST['number'] ] ) ) {
-
-		if ( wp_verify_nonce(
-			$_POST[ 'hidden-meta-box-nonce-' . $_POST['number'] ],
-			'jwppp-meta-box-nonce-' . sanitize_text_field( wp_unslash( $_POST['number'] ) )
-		) ) {
-
-			$term = isset( $_POST['value'] ) ? sanitize_text_field( wp_unslash( $_POST['value'] ) ) : '';
-
-			if ( $term ) {
-				$videos    = $api->search( $term );
-				$playlists = $api->search( $term, true );
-			} else {
-				$videos    = $api->get_videos();
-				$playlists = $api->get_playlists();
-			}
-
-			echo wp_json_encode(
-				array(
-					'videos'    => $videos,
-					'playlists' => $playlists,
-				)
-			);
-
-		}
+	if ( $term ) {
+		$videos    = $api->search( $term );
+		$playlists = $api->search( $term, true );
+	} else {
+		$videos    = $api->get_videos();
+		$playlists = $api->get_playlists();
 	}
+
+	echo wp_json_encode(
+		array(
+			'videos'    => $videos,
+			'playlists' => $playlists,
+		)
+	);
 
 	exit;
 }
@@ -1036,96 +1046,86 @@ add_action( 'wp_ajax_search-content', 'jwppp_search_content_callback' );
  */
 function jwppp_list_content_callback() {
 
-	if ( ! current_user_can( 'edit_posts' ) ) {
-		exit;
+	if ( ! isset( $_POST['number'], $_POST[ 'hidden-meta-box-nonce-' . $_POST['number'] ] ) ) {
+		wp_die( 'Invalid request' );
 	}
 
-	if ( isset( $_POST['number'], $_POST[ 'hidden-meta-box-nonce-' . $_POST['number'] ] ) ) {
+	$number = intval( $_POST['number'] );
+	$nonce  = sanitize_text_field( wp_unslash( $_POST[ 'hidden-meta-box-nonce-' . $number ] ) );
 
-		if ( wp_verify_nonce(
-			$_POST[ 'hidden-meta-box-nonce-' . $_POST['number'] ],
-			'jwppp-meta-box-nonce-' . sanitize_text_field( wp_unslash( $_POST['number'] ) )
-		) ) {
+	if ( ! wp_verify_nonce( $nonce, 'jwppp-meta-box-nonce-' . $number ) ) {
+		wp_die( 'Nonce verification failed' );
+	}
 
-			$post_id = isset( $_POST['post_id'] ) ? intval( $_POST['post_id'] ) : '';
-			$number = intval( $_POST['number'] );
+	$post_id = isset( $_POST['post_id'] ) ? intval( $_POST['post_id'] ) : 0;
+	if ( ! $post_id ) {
+		$post_id = isset( $_POST['post_ID'] ) ? intval( $_POST['post_ID'] ) : 0;
+	}
 
-			if ( $post_id && $number ) {
+	if ( ! $post_id ) {
+		wp_die( 'Invalid post ID' );
+	}
 
-				$api = new JWPPP_Dashboard_Api();
+	// Verifica che l'utente abbia i permessi per modificare questo post specifico
+	if ( ! current_user_can( 'edit_post', $post_id ) ) {
+		wp_die( 'Insufficient permissions' );
+	}
 
-				$video_url = get_post_meta( $post_id, '_jwppp-video-url-' . $number, true );
+	$api = new JWPPP_Dashboard_Api();
+	$video_url = get_post_meta( $post_id, '_jwppp-video-url-' . $number, true );
 
-				if ( $api->args_check() ) {
+	if ( $api->args_check() ) {
+		$videos    = $api->get_videos();
+		$playlists = $api->get_playlists();
 
-                    $videos    = $api->get_videos();
-                    $playlists = $api->get_playlists();
+		/*Videos*/
+		if ( is_array( $videos ) ) {
+			if ( isset( $videos['error'] ) ) {
+				echo '<span class="jwppp-alert api">' . esc_html( $videos['error'] ) . '</span>';
+			} else {
+				echo '<li class="reset">' . esc_html( 'select a video', 'jwppp' ) . '<span>' . esc_html( __( 'clear', 'jwppp' ) ) . '</span></li>';
+				for ( $i = 0; $i < min( 15, count( $videos ) ); $i++ ) {
+					echo '<li ';
+						echo 'data-mediaid="' . ( isset( $videos[ $i ]->id ) ? esc_attr( $videos[ $i ]->id ) : '' ) . '" ';
+						echo 'data-duration="' . ( isset( $videos[ $i ]->duration ) ? esc_attr( $videos[ $i ]->duration ) : '' ) . '" ';
+						echo 'data-description="' . ( isset( $videos[ $i ]->metadata->description ) ? esc_attr( $videos[ $i ]->metadata->description ) : '' ) . '"';
+						echo 'data-tags="' . ( isset( $videos[ $i ]->metadata->tags ) ? esc_attr( implode( ', ', $videos[ $i ]->metadata->tags ) ) : '' ) . '"';
+						echo ( $video_url === $videos[ $i ]->id ? ' class="selected"' : '' ) . '>';
+						echo '<img class="video-img" src="https://cdn.jwplayer.com/thumbs/' . ( isset( $videos[ $i ]->id ) ? esc_html( $videos[ $i ]->id ) : '' ) . '-60.jpg" />';
+						echo '<span>' . ( isset( $videos[ $i ]->metadata->title ) ? esc_html( $videos[ $i ]->metadata->title ) : '' ) . '</span>';
+					echo '</li>';
+				}
+			}
+		}
 
-                    /*Videos*/
-                    if ( is_array( $videos ) ) {
-
-                        if ( isset( $videos['error'] ) ) {
-
-                            echo '<span class="jwppp-alert api">' . esc_html( $videos['error'] ) . '</span>';
-
-                        } else {
-
-                            echo '<li class="reset">' . esc_html( 'select a video', 'jwppp' ) . '<span>' . esc_html( __( 'clear', 'jwppp' ) ) . '</span></li>';
-                            for ( $i = 0; $i < min( 15, count( $videos ) ); $i++ ) {
-                                echo '<li ';
-                                    echo 'data-mediaid="' . ( isset( $videos[ $i ]->id ) ? esc_attr( $videos[ $i ]->id ) : '' ) . '" ';
-                                    echo 'data-duration="' . ( isset( $videos[ $i ]->duration ) ? esc_attr( $videos[ $i ]->duration ) : '' ) . '" ';
-                                    echo 'data-description="' . ( isset( $videos[ $i ]->metadata->description ) ? esc_attr( $videos[ $i ]->metadata->description ) : '' ) . '"';
-                                    echo 'data-tags="' . ( isset( $videos[ $i ]->metadata->tags ) ? esc_attr( implode( ', ', $videos[ $i ]->metadata->tags ) ) : '' ) . '"';
-                                    echo ( $video_url === $videos[ $i ]->id ? ' class="selected"' : '' ) . '>';
-                                    echo '<img class="video-img" src="https://cdn.jwplayer.com/thumbs/' . ( isset( $videos[ $i ]->id ) ? esc_html( $videos[ $i ]->id ) : '' ) . '-60.jpg" />';
-                                    echo '<span>' . ( isset( $videos[ $i ]->metadata->title ) ? esc_html( $videos[ $i ]->metadata->title ) : '' ) . '</span>';
-                                echo '</li>';
-                            }
-                        }
-                    }
-
-                    /*Playlists*/
-                    if ( is_array( $playlists ) ) {
-
-                        if ( isset( $playlists['error'] ) ) {
-
-                            if ( ! isset( $videos['error'] ) ) {
-                                echo '<span class="jwppp-alert api">' . esc_html( $playlists['error'] ) . '</span>';
-                            }
-                        } else {
-
-                            $playlist_thumb = plugin_dir_url( __DIR__ ) . 'images/playlist4.png';
-                            
-                            echo '<li class="reset">' . esc_html( 'Select a playlist', 'jwppp' ) . '<span>' . esc_html( __( 'Clear', 'jwppp' ) ) . '</span></li>';
-                            
-                            for ( $i = 0; $i < min( 15, count( $playlists ) ); $i++ ) {
-                            
-                                /* Get the number of videos in the playlist */
-                                $items = $api->get_playlist_items( $playlists[ $i ]->id, $playlists[ $i ]->playlist_type );
-                            
-                                echo '<li class="playlist-element' . ( $video_url === $playlists[ $i ]->id ? ' selected' : '' ) . '" ';
-                                    echo 'data-mediaid="' . ( isset( $playlists[ $i ]->id ) ? esc_attr( $playlists[ $i ]->id ) : '' ) . '"';
-                                    echo 'data-description="' . ( isset( $playlists[ $i ]->metadata->description ) ? esc_attr( $playlists[ $i ]->metadata->description ) : '' ) . '"';
-                                    echo 'data-videos="' . ( $items ? esc_attr( $items ) : '' ) . '"';
-                                    echo '>';
-                                    echo '<img class="video-img" src="' . esc_url( $playlist_thumb ) . '" />';
-                                    echo '<span>' . ( isset( $playlists[ $i ]->metadata->title ) ? esc_html( $playlists[ $i ]->metadata->title ) : '' ) . '</span>';
-                                echo '</li>';
-                            }
-                        }
-                    }
-                } else {
-
-                    echo '<span class="jwppp-alert api">' . esc_html( __( 'Invalid API Credentials.', 'jwppp' ) ) . '</span>';
-
-                }
-            } else {
-
-                echo '<span class="jwppp-alert api">' . esc_html( __( 'API Credentials are required for using this tool.', 'jwppp' ) ) . '</span>';
-
-            }
-        }
+		/*Playlists*/
+		if ( is_array( $playlists ) ) {
+			if ( isset( $playlists['error'] ) ) {
+				if ( ! isset( $videos['error'] ) ) {
+					echo '<span class="jwppp-alert api">' . esc_html( $playlists['error'] ) . '</span>';
+				}
+			} else {
+				$playlist_thumb = plugin_dir_url( __DIR__ ) . 'images/playlist4.png';
+				
+				echo '<li class="reset">' . esc_html( 'Select a playlist', 'jwppp' ) . '<span>' . esc_html( __( 'Clear', 'jwppp' ) ) . '</span></li>';
+				
+				for ( $i = 0; $i < min( 15, count( $playlists ) ); $i++ ) {
+					/* Get the number of videos in the playlist */
+					$items = $api->get_playlist_items( $playlists[ $i ]->id, $playlists[ $i ]->playlist_type );
+				
+					echo '<li class="playlist-element' . ( $video_url === $playlists[ $i ]->id ? ' selected' : '' ) . '" ';
+						echo 'data-mediaid="' . ( isset( $playlists[ $i ]->id ) ? esc_attr( $playlists[ $i ]->id ) : '' ) . '"';
+						echo 'data-description="' . ( isset( $playlists[ $i ]->metadata->description ) ? esc_attr( $playlists[ $i ]->metadata->description ) : '' ) . '"';
+						echo 'data-videos="' . ( $items ? esc_attr( $items ) : '' ) . '"';
+						echo '>';
+						echo '<img class="video-img" src="' . esc_url( $playlist_thumb ) . '" />';
+						echo '<span>' . ( isset( $playlists[ $i ]->metadata->title ) ? esc_html( $playlists[ $i ]->metadata->title ) : '' ) . '</span>';
+					echo '</li>';
+				}
+			}
+		}
+	} else {
+		echo '<span class="jwppp-alert api">' . esc_html( __( 'Invalid API Credentials.', 'jwppp' ) ) . '</span>';
 	}
 
 	exit;
@@ -1139,50 +1139,57 @@ add_action( 'wp_ajax_init-api', 'jwppp_list_content_callback' );
  */
 function jwppp_get_player_callback() {
 
-	if ( ! current_user_can( 'edit_posts' ) ) {
-		exit;
+	if ( ! isset( $_POST['number'], $_POST[ 'hidden-meta-box-nonce-' . $_POST['number'] ] ) ) {
+		wp_die( 'Invalid request' );
 	}
 
-	if ( isset( $_POST['number'], $_POST[ 'hidden-meta-box-nonce-' . $_POST['number'] ] ) ) {
+	$number = intval( $_POST['number'] );
+	$nonce  = sanitize_text_field( wp_unslash( $_POST[ 'hidden-meta-box-nonce-' . $number ] ) );
 
-		if ( wp_verify_nonce(
-			$_POST[ 'hidden-meta-box-nonce-' . $_POST['number'] ],
-			'jwppp-meta-box-nonce-' . sanitize_text_field( wp_unslash( $_POST['number'] ) )
-		) ) {
+	if ( ! wp_verify_nonce( $nonce, 'jwppp-meta-box-nonce-' . $number ) ) {
+		wp_die( 'Nonce verification failed' );
+	}
 
-			$post_id = isset( $_POST['post_id'] ) ? intval( $_POST['post_id'] ) : '';
-			$number = intval( $_POST['number'] );
+	$post_id = isset( $_POST['post_id'] ) ? intval( $_POST['post_id'] ) : 0;
+	if ( ! $post_id ) {
+		$post_id = isset( $_POST['post_ID'] ) ? intval( $_POST['post_ID'] ) : 0;
+	}
 
-			/*Player library*/
-			$library_parts = explode( 'libraries/', get_option( 'jwppp-library' ) );
+	if ( ! $post_id ) {
+		wp_die( 'Invalid post ID' );
+	}
 
-			/*Choose player*/
-			$choose_player = get_post_meta( $post_id, '_jwppp-choose-player-' . $number, true );
+	// Verifica che l'utente abbia i permessi per modificare questo post specifico
+	if ( ! current_user_can( 'edit_post', $post_id ) ) {
+		wp_die( 'Insufficient permissions' );
+	}
 
-			$api = new JWPPP_Dashboard_Api();
-			$players = $api->get_players();
+	/*Player library*/
+	$library_parts = explode( 'libraries/', get_option( 'jwppp-library' ) );
 
-			if ( is_array( $players ) && ! isset( $players['error'] ) ) {
+	/*Choose player*/
+	$choose_player = get_post_meta( $post_id, '_jwppp-choose-player-' . $number, true );
 
-				echo '<label for="_jwppp-choose-player-' . esc_attr( $number ) . '"><strong>' . esc_html( __( 'Select Player', 'jwppp' ) ) . '</strong></label>';
-				echo '<p>';
-					echo '<select class="jwppp-choose-player-' . esc_attr( $number ) . '" name="_jwppp-choose-player-' . esc_attr( $number ) . '">';
+	$api = new JWPPP_Dashboard_Api();
+	$players = $api->get_players();
 
-				foreach ( $players as $player ) {
-					$selected = false;
-					if ( $choose_player && $choose_player === $player->id ) {
-						$selected = true;
-					} elseif ( ! $choose_player && $library_parts[1] === $player->id . '.js' ) {
-						$selected = true;
-					}
-					echo '<option name="' . esc_attr( $player->id ) . '" value="' . esc_attr( $player->id ) . '"' . ( $selected ? ' selected="selected"' : '' ) . '>' . esc_html( $player->metadata->name ) . '</option>';
-				}
+	if ( is_array( $players ) && ! isset( $players['error'] ) ) {
+		echo '<label for="_jwppp-choose-player-' . esc_attr( $number ) . '"><strong>' . esc_html( __( 'Select Player', 'jwppp' ) ) . '</strong></label>';
+		echo '<p>';
+			echo '<select class="jwppp-choose-player-' . esc_attr( $number ) . '" name="_jwppp-choose-player-' . esc_attr( $number ) . '">';
 
-					echo '</select>';
-				echo '</p>';
-
+		foreach ( $players as $player ) {
+			$selected = false;
+			if ( $choose_player && $choose_player === $player->id ) {
+				$selected = true;
+			} elseif ( ! $choose_player && $library_parts[1] === $player->id . '.js' ) {
+				$selected = true;
 			}
+			echo '<option name="' . esc_attr( $player->id ) . '" value="' . esc_attr( $player->id ) . '"' . ( $selected ? ' selected="selected"' : '' ) . '>' . esc_html( $player->metadata->name ) . '</option>';
 		}
+
+			echo '</select>';
+		echo '</p>';
 	}
 
 	exit;
