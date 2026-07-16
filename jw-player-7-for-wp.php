@@ -6,7 +6,7 @@
  * It works with the latest version of the famous video player and it gives you full control of all the options available.
  * Player customization, social sharing and advertising are just an example.
  * Author: ilGhera
- * Version: 2.1.2
+ * Version: 2.2.18
  * Author URI: https://www.ilghera.com/
  * Requires at least: 5.0
  * Tested up to: 7.0
@@ -19,7 +19,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /*Define the plugin version*/
-define( 'JWPPP_VERSION', '2.1.2' );
+define( 'JWPPP_VERSION', '2.2.18' );
 
 /**
  * Fired on the activation.
