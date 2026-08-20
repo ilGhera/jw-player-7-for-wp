@@ -1,8 +1,8 @@
 === JW Player for WordPress ===
 Contributors: ghera74
 Tags: jw player, jw player 7, jw player 8, jwplayer, jwplayer 7, jwplayer 8, video, embed video, youtube, video preroll, video chapters, video subtitles
-Version: 2.2.19
-Stable tag: 2.2.19
+Version: 2.2.20
+Stable tag: 2.2.20
 Requires at least: 5.0
 Tested up to: 7.1
 License: GPLv2
