@@ -220,9 +220,6 @@ function jwppp_player_code( $p, $n, $ar, $width, $height, $pl_autostart, $pl_mut
             echo "<meta itemprop='uploadDate' content='" .  esc_attr( get_the_date( 'c', $p_id ) ) . "'/>\n";
             echo "<meta itemprop='contentUrl' content='" . esc_attr( $content_url ) . "'/>\n";
 
-			/*FB Instant Articles*/
-			echo '<span class="jwppp-instant" style="display: none;" data-video="' . esc_url( home_url() . "/?jwp-instant-articles=1&player=$choose_player&mediaID=$jwppp_video_url" ) . '" data-width="480" data-height="270"></span>';
-
 			echo "<div id='jwppp-video-" . intval( $this_video ) . "' class='jwplayer' style='" . esc_attr( jwppp_get_container_style( $ar, $width, $height, false ) ) . "'>";
 
 				/*Loading the player text*/
@@ -299,16 +296,7 @@ function jwppp_player_code( $p, $n, $ar, $width, $height, $pl_autostart, $pl_mut
 			if ( $dashboard_player ) {
 				/*Choose player*/
 				$choose_player = get_post_meta( $p_id, '_jwppp-choose-player-' . $number, true ) ? get_post_meta( $p_id, '_jwppp-choose-player-' . $number, true ) : $player_parts[0];
-				/*The player used for Facebook Instant Articles*/
-				$instant_player = 'player=' . $choose_player;
-			} else {
-				/*The player used for Facebook Instant Articles*/
-				$instant_player = 'player_url=' . get_option( 'jwppp-library' );
 			}
-
-			/*FB Instant Articles*/
-			$instant_image = $video_image ? $video_image : get_option( 'jwppp-poster-image' );
-			echo '<span class="jwppp-instant" style="display: none;" data-video="' . esc_url( home_url() . "/?jwp-instant-articles=1&$instant_player&mediaURL=$jwppp_video_url&image=$instant_image" ) . '" data-width="480" data-height="270"></span>';
 
 			echo "<div id='jwppp-video-" . intval( $this_video ) . "' class='jwplayer' style='" . esc_attr( jwppp_get_container_style( $ar, $width, $height, ! $dashboard_player ) ) . "'>";
 
