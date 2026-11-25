@@ -1,5 +1,42 @@
 <?php
 /**
+ * The inline style of the self hosted player container, to reserve its fixed space before the player loads
+ * @param  string $width  the width set in the shortcode
+ * @param  string $height the height set in the shortcode
+ * @return string         the style attribute value, empty if the size can't be known in advance
+ */
+function jwppp_get_container_style( $width = '', $height = '' ) {
+
+	$width  = trim( (string) $width );
+	$height = trim( (string) $height );
+
+	if ( $width || $height ) {
+
+		if ( ! preg_match( '/^\d+(px)?$/', $width ) || ! preg_match( '/^\d+(px)?$/', $height ) ) {
+			return '';
+		}
+
+		$width_num  = absint( $width );
+		$height_num = absint( $height );
+
+	} else {
+
+		$width_num  = absint( get_option( 'jwppp-player-width' ) );
+		$height_num = absint( get_option( 'jwppp-player-height' ) );
+
+	}
+
+	if ( ! $width_num || ! $height_num ) {
+		$width_num  = 640;
+		$height_num = 360;
+	}
+
+	return 'width:' . $width_num . 'px;max-width:100%;aspect-ratio:' . $width_num . ' / ' . $height_num . ';';
+
+}
+
+
+/**
  * The player code block
  *
  * @author ilGhera
@@ -151,7 +188,9 @@ function jwppp_player_code( $p, $n, $ar, $width, $height, $pl_autostart, $pl_mut
 			echo "<meta itemprop='uploadDate' content='" . esc_attr( get_the_date( 'c', $p_id ) ) . "'/>\n";
 			echo "<meta itemprop='contentUrl' content='" . esc_attr( $jwppp_video_url ) . "'/>\n";
 
-			echo "<div id='jwppp-video-" . intval( $this_video ) . "' class='jwplayer'>";
+			$container_style = $dashboard_player ? '' : jwppp_get_container_style( $width, $height );
+
+			echo "<div id='jwppp-video-" . intval( $this_video ) . "' class='jwplayer'" . ( $container_style ? " style='" . esc_attr( $container_style ) . "'" : '' ) . '>';
 
 				/*Loading the player text*/
 				echo esc_html( __( 'Loading the player...', 'jwppp' ) );
@@ -294,6 +333,10 @@ function jwppp_player_code( $p, $n, $ar, $width, $height, $pl_autostart, $pl_mut
 		}
 
 			echo "});\n";
+
+			if ( $container_style ) {
+				echo 'playerInstance_' . intval( $this_video ) . ".on('ready', function(){ var c = document.getElementById(" . wp_json_encode( 'jwppp-video-' . $this_video ) . "); if (c) { c.style.aspectRatio = ''; } });\n";
+			}
 
 			/*Check for a YouTube video*/
 			$is_yt = jwppp_search_yt( '', $number );
