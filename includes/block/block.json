@@ -79,5 +79,6 @@
 			"padding": true
 		}
 	},
-	"editorScript": "file:./editor.js"
+	"editorScript": "file:./editor.js",
+	"editorStyle": "file:./editor.css"
 }

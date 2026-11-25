@@ -44,6 +44,47 @@ function jwppp_block_default_player_id() {
 
 
 /**
+ * The ad tags set in the plugin options, available to choose in the editor
+ *
+ * @return array
+ */
+function jwppp_block_editor_ad_tags() {
+
+	if ( 1 !== intval( get_option( 'jwppp-active-ads' ) ) || get_option( 'jwppp-active-ads-var' ) ) {
+		return array();
+	}
+
+	$tags   = get_option( 'jwppp-ads-tag' );
+	$output = array();
+
+	if ( is_string( $tags ) && '' !== $tags ) {
+		$tags = array(
+			array(
+				'url'   => $tags,
+				'label' => '',
+			),
+		);
+	}
+
+	if ( is_array( $tags ) ) {
+		foreach ( array_values( $tags ) as $index => $tag ) {
+			if ( is_array( $tag ) && ! empty( $tag['url'] ) && is_string( $tag['url'] ) ) {
+				$label    = isset( $tag['label'] ) ? jwppp_block_text( $tag['label'], 100 ) : '';
+				$output[] = array(
+					'url'   => $tag['url'],
+					/* translators: %d: the position of the ad tag in the plugin options */
+					'label' => $label ? $label : sprintf( __( 'Tag %d', 'jwppp' ), $index + 1 ),
+				);
+			}
+		}
+	}
+
+	return $output;
+
+}
+
+
+/**
  * Register the block
  *
  * @return void
@@ -79,6 +120,7 @@ function jwppp_block_register() {
 		'posterTemplate'  => 'https://cdn.jwplayer.com/v2/media/{id}/poster.jpg?width=320',
 		'maxPerPage'      => JWPPP_Block_Rest::MAX_PER_PAGE,
 		'playlistTypes'   => jwppp_block_playlist_types(),
+		'adTags'          => jwppp_block_editor_ad_tags(),
 		'version'         => JWPPP_VERSION,
 	);
 
