@@ -1,5 +1,63 @@
 <?php
 /**
+ * The inline style of the player container, to reserve its space before the player loads
+ * @param  string $ar     the aspect ratio of the single video
+ * @param  string $width  the width of the single video
+ * @param  string $height the height of the single video
+ * @param  bool   $custom true if the dimensions are set by the plugin (self hosted player)
+ * @return string         the style attribute value
+ */
+function jwppp_get_container_style( $ar = '', $width = '', $height = '', $custom = false ) {
+
+	$ratio     = '16 / 9';
+	$css_width = '100%';
+	$max_width = '100%';
+
+	if ( $custom ) {
+
+		$width_num  = absint( $width );
+		$height_num = absint( $height );
+
+		if ( ! $width_num || ! $height_num ) {
+			$width_num  = 0;
+			$height_num = 0;
+
+			if ( 'fixed' === sanitize_text_field( get_option( 'jwppp-method-dimensions' ) ) ) {
+				$width_num  = absint( get_option( 'jwppp-player-width' ) );
+				$height_num = absint( get_option( 'jwppp-player-height' ) );
+
+				if ( ! $width_num || ! $height_num ) {
+					$width_num  = 640;
+					$height_num = 360;
+				}
+			}
+		}
+
+		if ( $width_num && $height_num ) {
+
+			$ratio     = $width_num . ' / ' . $height_num;
+			$max_width = $width_num . 'px';
+
+		} else {
+
+			$responsive_width = absint( get_option( 'jwppp-responsive-width' ) );
+			if ( $responsive_width && $responsive_width < 100 ) {
+				$css_width = $responsive_width . '%';
+			}
+
+			$ar_value = $ar ? $ar : sanitize_text_field( get_option( 'jwppp-aspectratio' ) );
+			if ( preg_match( '/^\s*(\d+(?:\.\d+)?)\s*[:\/]\s*(\d+(?:\.\d+)?)\s*$/', (string) $ar_value, $matches ) && (float) $matches[1] > 0 && (float) $matches[2] > 0 ) {
+				$ratio = $matches[1] . ' / ' . $matches[2];
+			}
+		}
+	}
+
+	return 'width:' . $css_width . ';max-width:' . $max_width . ';aspect-ratio:' . $ratio . ';';
+
+}
+
+
+/**
  * The player code block
  * @author ilGhera
  * @package jw-player-7-for-wp/includes
@@ -165,7 +223,7 @@ function jwppp_player_code( $p, $n, $ar, $width, $height, $pl_autostart, $pl_mut
 			/*FB Instant Articles*/
 			echo '<span class="jwppp-instant" style="display: none;" data-video="' . esc_url( home_url() . "/?jwp-instant-articles=1&player=$choose_player&mediaID=$jwppp_video_url" ) . '" data-width="480" data-height="270"></span>';
 
-			echo "<div id='jwppp-video-" . intval( $this_video ) . "' class='jwplayer'>";
+			echo "<div id='jwppp-video-" . intval( $this_video ) . "' class='jwplayer' style='" . esc_attr( jwppp_get_container_style( $ar, $width, $height, false ) ) . "'>";
 
 				/*Loading the player text*/
 				if ( get_option( 'jwppp-text' ) ) {
@@ -215,6 +273,7 @@ function jwppp_player_code( $p, $n, $ar, $width, $height, $pl_autostart, $pl_mut
 				jwppp_ads_code_block( $p_id, $number );
 
 				echo "})\n";
+				echo 'playerInstance_' . intval( $this_video ) . ".on('ready', function(){ var c = document.getElementById(" . wp_json_encode( 'jwppp-video-' . $this_video ) . "); if (c) { c.style.aspectRatio = ''; } });\n";
 
 				if ( $jwppp_playlist_carousel ) {
 					$carousel_style = sanitize_text_field( get_option( 'jwppp-playlist-carousel-style' ) );
@@ -251,7 +310,7 @@ function jwppp_player_code( $p, $n, $ar, $width, $height, $pl_autostart, $pl_mut
 			$instant_image = $video_image ? $video_image : get_option( 'jwppp-poster-image' );
 			echo '<span class="jwppp-instant" style="display: none;" data-video="' . esc_url( home_url() . "/?jwp-instant-articles=1&$instant_player&mediaURL=$jwppp_video_url&image=$instant_image" ) . '" data-width="480" data-height="270"></span>';
 
-			echo "<div id='jwppp-video-" . intval( $this_video ) . "' class='jwplayer'>";
+			echo "<div id='jwppp-video-" . intval( $this_video ) . "' class='jwplayer' style='" . esc_attr( jwppp_get_container_style( $ar, $width, $height, ! $dashboard_player ) ) . "'>";
 
 				/*Loading the player text*/
 				if ( get_option( 'jwppp-text' ) ) {
@@ -520,6 +579,10 @@ function jwppp_player_code( $p, $n, $ar, $width, $height, $pl_autostart, $pl_mut
 				}
 
 			echo "});\n";
+
+			if ( $dashboard_player ) {
+				echo 'playerInstance_' . intval( $this_video ) . ".on('ready', function(){ var c = document.getElementById(" . wp_json_encode( 'jwppp-video-' . $this_video ) . "); if (c) { c.style.aspectRatio = ''; } });\n";
+			}
 
 			/*Check for a YouTube video*/
 			$is_yt = jwppp_search_yt( '', $number );
