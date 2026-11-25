@@ -160,6 +160,13 @@ function jwppp_meta_box_callback( $post ) {
         return;
     }
 
+	/*The post already uses the block: warn about the two interfaces, no data is changed*/
+	if ( function_exists( 'has_block' ) && has_block( 'jwppp/player', $post ) ) {
+		echo '<div class="notice notice-warning inline"><p>';
+		echo esc_html( __( 'This content already uses the JW Player block. Any video set in this box is still shown on the site, so use only one of the two to avoid duplicates. The block is the recommended way.', 'jwppp' ) );
+		echo '</p></div>';
+	}
+
 	$jwppp_videos = jwppp_get_post_videos( $post->ID );
 
 	if ( ! empty( $jwppp_videos ) ) {
