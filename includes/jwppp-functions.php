@@ -560,7 +560,7 @@ function jwppp_get_feed_url() {
  */
 function jwppp_search_yt( $jwppp_video_url = '', $number = '' ) {
 	if ( $number ) {
-		$jwppp_video_url = get_post_meta( get_the_ID(), '_jwppp-video-url-' . $number, true );
+		$jwppp_video_url = jwppp_player_meta( get_the_ID(), '_jwppp-video-url-' . $number, true );
 	}
 	$youtube1      = 'https://www.youtube.com/watch?v=';
 	$youtube2      = 'https://youtu.be/';
@@ -1213,7 +1213,7 @@ function jwppp_get_poster_image( $post_id, $video ) {
     /* Remote image URL */
     if ( $sh_video ) {
 
-        $image_url = get_post_meta( $post_id, '_jwppp-video-image-1', true );
+        $image_url = jwppp_player_meta( $post_id, '_jwppp-video-image-1', true );
 
     } else {
 

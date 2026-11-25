@@ -43,7 +43,7 @@ function jwppp_ads_code_block( $post_id, $number ) {
 	if ( 1 === intval( $jwppp_show_ads ) ) {
 
 		/*Single video ads tag*/
-		$jwppp_ads_tag = get_post_meta( $post_id, '_jwppp-ads-tag-' . $number, true );
+		$jwppp_ads_tag = jwppp_player_meta( $post_id, '_jwppp-ads-tag-' . $number, true );
 
 		/*Ads var block*/
 		$active_ads_var = sanitize_text_field( get_option( 'jwppp-active-ads-var' ) );
