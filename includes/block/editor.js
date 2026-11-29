@@ -302,16 +302,17 @@
 			props.onSubmit( parsed );
 		}
 
-		return el(
-			'form',
-			{
-				className: 'jwppp-block-paste',
-				onSubmit: function ( event ) {
-					event.preventDefault();
-					submit();
-				},
+		var formState = {
+			className: 'jwppp-block-paste',
+			onSubmit: function ( event ) {
+				event.preventDefault();
+				submit();
 			},
+		};
+
+		var children = [
 			el( TextControl, {
+				key: 'input',
 				label: __( 'Media ID or URL', 'jwppp' ),
 				value: value,
 				placeholder: __( 'Media ID, JW Player link or video URL', 'jwppp' ),
@@ -324,14 +325,17 @@
 				__nextHasNoMarginBottom: true,
 				__next40pxDefaultSize: true,
 			} ),
-			errorState[ 0 ] ? el( Notice, { status: 'error', isDismissible: false, className: 'jwppp-block-notice' }, errorState[ 0 ] ) : null,
+			errorState[ 0 ] ? el( Notice, { key: 'error', status: 'error', isDismissible: false, className: 'jwppp-block-notice' }, errorState[ 0 ] ) : null,
 			el(
 				'div',
-				{ className: 'jwppp-block-actions' },
+				{ key: 'actions', className: 'jwppp-block-actions' },
 				el( Button, { variant: 'primary', type: 'submit', disabled: ! value.trim() }, __( 'Use this ID or URL', 'jwppp' ) ),
 				props.onCancel ? el( Button, { variant: 'tertiary', onClick: props.onCancel }, __( 'Cancel', 'jwppp' ) ) : null
-			)
-		);
+			),
+		];
+
+		/*The children keep a fixed order, the keys avoid rebuilding the input while the error appears*/
+		return el.apply( null, [ 'form', formState ].concat( children ) );
 	}
 
 	/* ------------------------------------------------------------------ *
