@@ -130,8 +130,7 @@ function jwppp_player_block_options() {
 function jwppp_player_code( $p, $n, $ar, $width, $height, $pl_autostart, $pl_mute, $pl_repeat, $block_args = null ) {
 
 	/*Explicit data from the block, null for shortcodes and meta box*/
-	$block_context    = is_array( $block_args ) ? $block_args : null;
-	$previous_context = jwppp_player_context();
+	$block_context = is_array( $block_args ) ? $block_args : null;
 	jwppp_player_context( $block_context );
 
 	/*Is it a dashboard player?*/
@@ -669,6 +668,7 @@ function jwppp_player_code( $p, $n, $ar, $width, $height, $pl_autostart, $pl_mut
 
 	}
 
-	jwppp_player_context( $previous_context );
+	/*Back to the post meta: a closed context must not leak into the next player*/
+	jwppp_player_context( null );
 
 }
