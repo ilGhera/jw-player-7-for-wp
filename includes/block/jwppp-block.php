@@ -121,6 +121,8 @@ function jwppp_block_register() {
 		'maxPerPage'      => JWPPP_Block_Rest::MAX_PER_PAGE,
 		'playlistTypes'   => jwppp_block_playlist_types(),
 		'adTags'          => jwppp_block_editor_ad_tags(),
+		'adsActive'       => jwppp_block_ads_active(),
+		'adsVar'          => (bool) get_option( 'jwppp-active-ads-var' ),
 		'version'         => JWPPP_VERSION,
 	);
 
@@ -229,7 +231,9 @@ function jwppp_block_normalize_args( $attributes ) {
 	/*Only the tags set in the plugin options, or no ads at all, can be used*/
 	$ad_tag = $get( 'adTag' );
 	$ad_tag = is_string( $ad_tag ) ? trim( wp_strip_all_tags( $ad_tag ) ) : '';
-	if ( 'no-ads' !== $ad_tag && ! jwppp_block_ad_tag_exists( $ad_tag ) ) {
+	if ( 'no-ads' === $ad_tag ) {
+		$ad_tag = jwppp_block_ads_active() ? $ad_tag : '';
+	} elseif ( ! jwppp_block_ad_tag_exists( $ad_tag ) ) {
 		$ad_tag = '';
 	}
 
@@ -277,6 +281,18 @@ function jwppp_block_normalize_args( $attributes ) {
 		'chapters'     => $chapters,
 		'sources'      => $sources,
 	);
+
+}
+
+
+/**
+ * Check if the ads are enabled in the plugin options
+ *
+ * @return bool
+ */
+function jwppp_block_ads_active() {
+
+	return 1 === intval( get_option( 'jwppp-active-ads' ) );
 
 }
 

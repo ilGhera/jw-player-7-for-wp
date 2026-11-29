@@ -998,6 +998,8 @@
 		var attributes = props.attributes;
 		var setAttributes = props.setAttributes;
 		var adTags = Array.isArray( config.adTags ) ? config.adTags : [];
+		var adsActive = config.adsActive && ! config.adsVar;
+		var adChoice = !! adTags.length || adsActive;
 		var panels = [];
 
 		if ( 'playlist' === attributes.mediaKind ) {
@@ -1017,14 +1019,17 @@
 			);
 		}
 
-		if ( adTags.length ) {
+		if ( adChoice ) {
 			var adOptions = [ { label: __( 'Default (plugin settings)', 'jwppp' ), value: '' } ]
 				.concat(
 					adTags.map( function ( tag ) {
 						return { label: tag.label || tag.url, value: tag.url };
 					} )
-				)
-				.concat( [ { label: __( 'No ads', 'jwppp' ), value: 'no-ads' } ] );
+				);
+
+			if ( adsActive ) {
+				adOptions.push( { label: __( 'No ads', 'jwppp' ), value: 'no-ads' } );
+			}
 
 			panels.push(
 				el(
