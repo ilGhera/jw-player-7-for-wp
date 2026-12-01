@@ -108,13 +108,6 @@ That’s it, you’re ready to go!
 
 == Changelog ==
 
-= 2.3.14 =
-Release Date: 3 December 2026
-
-* Fix: The player no longer makes the page content jump while it loads
-* Fix: The video box is now shown at the top of the editor
-* Enhancement: Removed Google+ and Tumblr from the sharing options
-
 = 2.3.13 =
 Release Date: 19 November 2026
 
