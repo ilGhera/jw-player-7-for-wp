@@ -15,13 +15,16 @@ function jwppp_get_container_style( $ar = '', $width = '', $height = '', $custom
 
 	if ( $custom ) {
 
-		$width_num  = absint( $width );
-		$height_num = absint( $height );
+		/*Only plain numbers or px values are fixed measures: percentages and other units are not*/
+		$width_num  = preg_match( '/^\d+(px)?$/', trim( (string) $width ) ) ? absint( $width ) : 0;
+		$height_num = preg_match( '/^\d+(px)?$/', trim( (string) $height ) ) ? absint( $height ) : 0;
 
 		if ( ! $width_num || ! $height_num ) {
+
 			$width_num  = 0;
 			$height_num = 0;
 
+			/*Mirror the dimensions used by jwppp_sh_player_option(): an empty saved value means the 640x360 default*/
 			if ( 'fixed' === sanitize_text_field( get_option( 'jwppp-method-dimensions' ) ) ) {
 				$width_num  = absint( get_option( 'jwppp-player-width' ) );
 				$height_num = absint( get_option( 'jwppp-player-height' ) );
