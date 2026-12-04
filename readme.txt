@@ -112,7 +112,7 @@ That’s it, you’re ready to go!
 == Changelog ==
 
 = 2.3.14 =
-Release Date: 3 December 2026
+Release Date: 4 December 2026
 
 * Bug Fix: reserve the player space to avoid layout shift
 * Bug Fix: remove Google+ and Tumblr from the sharing options
