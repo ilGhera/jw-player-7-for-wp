@@ -23,30 +23,33 @@ License: GPLv2
 
 = Free and Premium =
 
-| Feature | Free | Premium |
-|---|---|---|
-| Connect to JW Player with API v2 credentials (Site ID and Secret) | Yes | Yes |
-| Select and publish videos and playlists hosted on JW Player | Yes | Yes |
-| Shortcodes [jwplayer ID], [jwplayer file="URL"] and [jwp-video] | Yes | Yes |
-| Self-hosted player: library URL and License Key | Yes | Yes |
-| Posts and pages, player position, fixed player size | Yes | Yes |
-| Logo image, "Next up" text, default poster image (self-hosted player) | Yes | Yes |
-| Social sharing options (self-hosted player) | Yes | Yes |
-| Skin and colors for JW Player 7 (self-hosted player) | Yes | Yes |
-| More than one video or playlist per post | No | Yes |
-| Custom post types | No | Yes |
-| Responsive player and custom loading message | No | Yes |
-| Logo position and link | No | Yes |
-| Video poster image used as post thumbnail | No | Yes |
-| Poster image, alternate sources and ad tag for each video | No | Yes |
-| Autostart, mute, repeat and embed option for each video (self-hosted player) | No | Yes |
-| Chapters, subtitles and preview thumbnails (self-hosted player) | No | Yes |
-| Subtitles style (self-hosted player) | No | Yes |
-| Skin colors for JW Player 8 (self-hosted player) | No | Yes |
-| Related posts (self-hosted player) | No | Yes |
-| Ads: ad tags, ad skipping, player bidding, GDPR and CCPA | No | Yes |
-| Playlist carousel (cloud-hosted player) | No | Yes |
-| Secure video URLs and player embeds (cloud-hosted player) | No | Yes |
+The free version includes:
+
+* Connect to JW Player with API v2 credentials (Site ID and Secret)
+* Select and publish videos and playlists hosted on JW Player
+* Shortcodes [jwplayer ID], [jwplayer file="URL"] and [jwp-video]
+* Self-hosted player: library URL and License Key
+* Posts and pages, player position, fixed player size
+* Logo image, "Next up" text, default poster image (self-hosted player)
+* Social sharing options (self-hosted player)
+* Skin and colors for JW Player 7 (self-hosted player)
+
+The Premium version adds:
+
+* More than one video or playlist per post
+* Custom post types
+* Responsive player and custom loading message
+* Logo position and link
+* Video poster image used as post thumbnail
+* Poster image, alternate sources and ad tag for each video
+* Autostart, mute, repeat and embed option for each video (self-hosted player)
+* Chapters, subtitles and preview thumbnails (self-hosted player)
+* Subtitles style (self-hosted player)
+* Skin colors for JW Player 8 (self-hosted player)
+* Related posts (self-hosted player)
+* Ads: ad tags, ad skipping, player bidding, GDPR and CCPA
+* Playlist carousel (cloud-hosted player)
+* Secure video URLs and player embeds (cloud-hosted player)
 
 **Cloud**
 
@@ -111,9 +114,9 @@ That’s it, you’re ready to go!
 = 2.3.14 =
 Release Date: 3 December 2026
 
-    * Bug Fix: reserve the player space to avoid layout shift
-    * Bug Fix: remove Google+ and Tumblr from the sharing options
-    * Bug Fix: show the video box at the top of the editor
+* Bug Fix: reserve the player space to avoid layout shift
+* Bug Fix: remove Google+ and Tumblr from the sharing options
+* Bug Fix: show the video box at the top of the editor
 
 = 2.3.13 =
 Release Date: 19 November 2026
