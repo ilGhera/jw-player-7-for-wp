@@ -1275,48 +1275,14 @@
 	 * Transforms from the shortcodes
 	 * ------------------------------------------------------------------ */
 
-	/*[jwp-video] and [jw7-video]: ar, width, pl_autostart, pl_mute and pl_repeat become attributes.
-	  The video itself is in the post meta (p and n), the editor cannot read it: the block starts empty. */
-	function playerShortcodeAttributes() {
-		return {
-			aspectRatio: {
-				type: 'string',
-				shortcode: function ( attrs ) {
-					var value = attrs.named.ar;
-					return value && RATIO_PATTERN.test( value ) ? value : undefined;
-				},
-			},
-			width: {
-				type: 'string',
-				shortcode: function ( attrs ) {
-					var value = attrs.named.width;
-					return value && /^\d{1,4}(\.\d{1,2})?(px|%|em|rem|vw)?$/.test( value ) ? value : undefined;
-				},
-			},
-			autostart: {
-				type: 'string',
-				shortcode: function ( attrs ) {
-					return '1' === attrs.named.pl_autostart ? 'true' : undefined;
-				},
-			},
-			mute: {
-				type: 'boolean',
-				shortcode: function ( attrs ) {
-					return '1' === attrs.named.pl_mute ? true : undefined;
-				},
-			},
-			repeat: {
-				type: 'boolean',
-				shortcode: function ( attrs ) {
-					return '1' === attrs.named.pl_repeat ? true : undefined;
-				},
-			},
-		};
-	}
+	/*No transform from [jwp-video] and [jw7-video]: their video is in the post meta (p and n), the editor
+	  cannot read it and the block would start empty, so pasting the shortcode or converting a Classic block
+	  would remove the video from the page. Those shortcodes stay as they are and keep working.*/
 
 	/*[jwplayer ID] or [jwplayer file="URL"]*/
 	function oldShortcodeValue( attrs ) {
-		var value = attrs.numeric && attrs.numeric.length ? attrs.numeric[ 0 ] : attrs.named.file;
+		attrs = attrs || {};
+		var value = attrs.numeric && attrs.numeric.length ? attrs.numeric[ 0 ] : ( attrs.named || {} ).file;
 		return parseMediaInput( value );
 	}
 
@@ -1324,17 +1290,11 @@
 		from: [
 			{
 				type: 'shortcode',
-				tag: 'jwp-video',
-				attributes: playerShortcodeAttributes(),
-			},
-			{
-				type: 'shortcode',
-				tag: 'jw7-video',
-				attributes: playerShortcodeAttributes(),
-			},
-			{
-				type: 'shortcode',
 				tag: 'jwplayer',
+				/*A value the block cannot read stays a shortcode, instead of becoming an empty block*/
+				isMatch: function ( attrs ) {
+					return !! oldShortcodeValue( attrs );
+				},
 				attributes: {
 					mediaId: {
 						type: 'string',
