@@ -9,7 +9,7 @@
  * Version: 2.2.21
  * Author URI: https://www.ilghera.com/
  * Requires at least: 5.0
- * Tested up to: 7.1
+ * Tested up to: 7.2
  * Text Domain: jwppp
  */
 
