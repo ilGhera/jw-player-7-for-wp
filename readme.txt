@@ -1,8 +1,8 @@
 === JW Player for WordPress ===
 Contributors: ghera74
 Tags: jw player, video player, embed video, video preroll, video subtitles
-Version: 2.3.14
-Stable tag: 2.3.14
+Version: 2.3.15
+Stable tag: 2.3.15
 Requires at least: 5.0
 Tested up to: 7.2
 License: GPLv2
@@ -110,6 +110,11 @@ That’s it, you’re ready to go!
 
 
 == Changelog ==
+
+= 2.3.15 =
+Release Date: 10 December 2026
+
+* Compatibility: WordPress 7.2
 
 = 2.3.14 =
 Release Date: 4 December 2026
