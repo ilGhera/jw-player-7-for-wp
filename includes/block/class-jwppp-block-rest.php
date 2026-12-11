@@ -19,6 +19,12 @@ if ( ! defined( 'ABSPATH' ) ) {
 class JWPPP_Block_Api extends JWPPP_Dashboard_Api {
 
 	/**
+	 * Seconds to wait after a 429 without a valid Retry-After, and the longest wait accepted
+	 */
+	const DEFAULT_RETRY_AFTER = 10;
+	const MAX_RETRY_AFTER     = 300;
+
+	/**
 	 * The constructor
 	 *
 	 * @return void
@@ -45,6 +51,85 @@ class JWPPP_Block_Api extends JWPPP_Dashboard_Api {
 
 
 	/**
+	 * The transient that keeps the site quiet after a 429
+	 *
+	 * @return string
+	 */
+	private function lock_key() {
+
+		return 'jwppp_blk_rl_' . md5( $this->url );
+
+	}
+
+
+	/**
+	 * Seconds left before the API can be called again, 0 when it can
+	 *
+	 * @return int
+	 */
+	public function locked_for() {
+
+		$until = (int) get_transient( $this->lock_key() );
+
+		return $until > time() ? $until - time() : 0;
+
+	}
+
+
+	/**
+	 * The Retry-After header: seconds or an HTTP date
+	 *
+	 * @param string|array $header the header value.
+	 *
+	 * @return int seconds, 0 when missing or not valid
+	 */
+	private function parse_retry_after( $header ) {
+
+		$header = trim( (string) ( is_array( $header ) ? reset( $header ) : $header ) );
+
+		if ( '' === $header ) {
+			return 0;
+		}
+
+		if ( ctype_digit( $header ) ) {
+			return (int) $header;
+		}
+
+		$time = strtotime( $header );
+
+		return $time ? max( 0, $time - time() ) : 0;
+
+	}
+
+
+	/**
+	 * The error of a rate limited call
+	 *
+	 * @param int      $wait      seconds to wait.
+	 * @param int|null $remaining requests left, if JW said it.
+	 *
+	 * @return WP_Error
+	 */
+	private function rate_limit_error( $wait, $remaining ) {
+
+		return new WP_Error(
+			'jwppp_rate_limit',
+			sprintf(
+				/* translators: %d: seconds to wait */
+				_n( 'JW Player is receiving too many requests. Try again in %d second.', 'JW Player is receiving too many requests. Try again in %d seconds.', $wait, 'jwppp' ),
+				$wait
+			),
+			array(
+				'status'      => 429,
+				'remaining'   => $remaining,
+				'retry_after' => (int) $wait,
+			)
+		);
+
+	}
+
+
+	/**
 	 * The API call, same request of call() but with the errors preserved
 	 *
 	 * @param string $endpoint the endpoint with its query string.
@@ -54,6 +139,12 @@ class JWPPP_Block_Api extends JWPPP_Dashboard_Api {
 	public function request( $endpoint ) {
 
 		global $wp_version;
+
+		$locked = $this->locked_for();
+
+		if ( $locked > 0 ) {
+			return $this->rate_limit_error( $locked, null );
+		}
 
 		$response = wp_remote_get( // @codingStandardsIgnoreLine -- for non-VIP environments
 			$this->url . ltrim( $endpoint, '/' ),
@@ -102,15 +193,13 @@ class JWPPP_Block_Api extends JWPPP_Dashboard_Api {
 
 		if ( 429 === $code ) {
 
-			return new WP_Error(
-				'jwppp_rate_limit',
-				__( 'Try again in a few seconds', 'jwppp' ),
-				array(
-					'status'      => 429,
-					'remaining'   => '' !== $remaining ? absint( $remaining ) : null,
-					'retry_after' => absint( wp_remote_retrieve_header( $response, 'retry-after' ) ),
-				)
-			);
+			$wait = $this->parse_retry_after( wp_remote_retrieve_header( $response, 'retry-after' ) );
+			$wait = $wait > 0 ? min( $wait, self::MAX_RETRY_AFTER ) : self::DEFAULT_RETRY_AFTER;
+
+			/*No other call until the time JW asked for, from any user of the site*/
+			set_transient( $this->lock_key(), time() + $wait, $wait );
+
+			return $this->rate_limit_error( $wait, '' !== $remaining ? absint( $remaining ) : null );
 
 		}
 
@@ -151,6 +240,33 @@ class JWPPP_Block_Rest {
 	public function __construct() {
 
 		add_action( 'rest_api_init', array( $this, 'register_routes' ) );
+		add_filter( 'rest_post_dispatch', array( $this, 'add_retry_after_header' ), 10, 3 );
+
+	}
+
+
+	/**
+	 * Tell the client how long to wait when JW Player said so
+	 *
+	 * @param WP_HTTP_Response $response the response.
+	 * @param WP_REST_Server   $server   the server.
+	 * @param WP_REST_Request  $request  the request.
+	 *
+	 * @return WP_HTTP_Response
+	 */
+	public function add_retry_after_header( $response, $server, $request ) {
+
+		if ( 429 === $response->get_status() && 0 === strpos( $request->get_route(), '/' . self::REST_NAMESPACE . '/' ) ) {
+
+			$data = $response->get_data();
+			$wait = isset( $data['data']['retry_after'] ) ? absint( $data['data']['retry_after'] ) : 0;
+
+			if ( $wait > 0 ) {
+				$response->header( 'Retry-After', (string) $wait );
+			}
+		}
+
+		return $response;
 
 	}
 
@@ -284,6 +400,27 @@ class JWPPP_Block_Rest {
 				'callback'            => array( $this, 'get_playlists' ),
 				'permission_callback' => array( $this, 'permissions_check' ),
 				'args'                => $this->list_args(),
+			)
+		);
+
+		register_rest_route(
+			self::REST_NAMESPACE,
+			'/playlists/(?P<id>[A-Za-z0-9]{8})',
+			array(
+				'methods'             => WP_REST_Server::READABLE,
+				'callback'            => array( $this, 'get_playlist_item' ),
+				'permission_callback' => array( $this, 'permissions_check' ),
+				'args'                => array_merge(
+					$this->common_args(),
+					array(
+						'id' => array(
+							'type'              => 'string',
+							'pattern'           => '^[A-Za-z0-9]{8}$',
+							'validate_callback' => 'rest_validate_request_arg',
+							'sanitize_callback' => 'sanitize_text_field',
+						),
+					)
+				),
 			)
 		);
 
@@ -623,6 +760,45 @@ class JWPPP_Block_Rest {
 		);
 
 		return is_wp_error( $data ) ? $data : rest_ensure_response( $data );
+
+	}
+
+
+	/**
+	 * GET /playlists/<id>
+	 *
+	 * @param WP_REST_Request $request the request.
+	 *
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public function get_playlist_item( $request ) {
+
+		$id = (string) $request['id'];
+
+		if ( ! preg_match( '/^[A-Za-z0-9]{8}$/', $id ) ) {
+			return new WP_Error( 'jwppp_not_found', __( 'Not found in the JW Player library', 'jwppp' ), array( 'status' => 404 ) );
+		}
+
+		$data = $this->cached_call(
+			'playlist-item',
+			'playlists/' . $id,
+			self::DETAIL_CACHE,
+			function ( $body ) {
+				$item = $this->reduce_playlist( $body );
+
+				return $item ? $item : array();
+			}
+		);
+
+		if ( is_wp_error( $data ) ) {
+			return $data;
+		}
+
+		if ( ! $data ) {
+			return new WP_Error( 'jwppp_api_error', __( 'Unexpected response from the JW Player API', 'jwppp' ), array( 'status' => 502 ) );
+		}
+
+		return rest_ensure_response( $data );
 
 	}
 
