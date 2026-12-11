@@ -700,6 +700,24 @@ function is_cloud_playlist( $post_id, $video_number = null, $media_id = null, $s
 
 
 /**
+ * The secret that signs URLs and embeds: the URL signing secret of the API v2 if set, otherwise the API v1 secret
+ *
+ * @return string
+ */
+function jwppp_get_signing_secret() {
+
+	$secret = get_option( 'jwppp-url-signing-secret' );
+
+	if ( is_string( $secret ) && '' !== trim( $secret ) ) {
+		return trim( $secret );
+	}
+
+	return (string) get_option( 'jwppp-api-secret' );
+
+}
+
+
+/**
  * Generate signed URLs
  *
  * @param  string $media_id the media id.
@@ -711,7 +729,7 @@ function is_cloud_playlist( $post_id, $video_number = null, $media_id = null, $s
  */
 function jwppp_get_signed_url( $media_id, $short = false, $matching = false, $playlist = false ) {
 
-	$token_secret   = get_option( 'jwppp-api-secret' );
+	$token_secret   = jwppp_get_signing_secret();
 	$resource       = $playlist ? "v2/playlists/$media_id" : "v2/media/$media_id";
 	$resource4token = $resource;
 	$plus = '?';
@@ -749,7 +767,7 @@ function jwppp_get_signed_url( $media_id, $short = false, $matching = false, $pl
  */
 function jwppp_get_signed_embed( $player_id ) {
 
-	$token_secret = get_option( 'jwppp-api-secret' );
+	$token_secret = jwppp_get_signing_secret();
 	$path = 'libraries/' . $player_id . '.js';
 	$timeout = get_option( 'jwppp-secure-timeout' ) ? get_option( 'jwppp-secure-timeout' ) : 60;
 

@@ -16,6 +16,13 @@
         update_option( 'jwppp-api-secret', $api_secret );
     }
 
+	/*API v2 URL signing secret*/
+	$url_signing_secret = sanitize_text_field( get_option( 'jwppp-url-signing-secret' ) );
+	if ( isset( $_POST['security-sent'], $_POST['hidden-nonce-security'] ) && wp_verify_nonce( $_POST['hidden-nonce-security'], 'jwppp-nonce-security' ) ) {
+		$url_signing_secret = isset( $_POST['jwppp-url-signing-secret'] ) ? sanitize_text_field( wp_unslash( $_POST['jwppp-url-signing-secret'] ) ) : '';
+		update_option( 'jwppp-url-signing-secret', $url_signing_secret );
+	}
+
 	/*Secure video URLs*/
 	$secure_video_urls = sanitize_text_field( get_option( 'jwppp-secure-video-urls' ) );
 	if ( isset( $_POST['security-sent'], $_POST['hidden-nonce-security'] ) && wp_verify_nonce( $_POST['hidden-nonce-security'], 'jwppp-nonce-security' ) ) {
@@ -58,6 +65,15 @@
     echo '<td>';
     echo '<input type="text" class="regular-text" id="jwppp-api-secret" name="jwppp-api-secret" placeholder="' . esc_attr( __( 'Add your API Secret', 'jwppp' ) ) . '" value="' . esc_attr( $api_secret ) . '" />';
     echo '<p class="description">' . esc_html( __( 'API v1 Secret', 'jwppp' ) ) . '</p>';
+	echo '<td>';
+	echo '</tr>';
+
+	/*API v2 URL signing secret*/
+	echo '<tr>';
+	echo '<th scope="row">' . esc_html( __( 'URL signing secret', 'jwppp' ) ) . '</th>';
+	echo '<td>';
+	echo '<input type="text" class="regular-text" id="jwppp-url-signing-secret" name="jwppp-url-signing-secret" placeholder="' . esc_attr( __( 'Add your URL signing secret', 'jwppp' ) ) . '" value="' . esc_attr( $url_signing_secret ) . '" />';
+	echo '<p class="description">' . esc_html( __( 'The URL signing secret of the API v2. If set, it is used to sign URLs and embeds instead of the API v1 Secret.', 'jwppp' ) ) . '</p>';
 	echo '<td>';
 	echo '</tr>';
 
