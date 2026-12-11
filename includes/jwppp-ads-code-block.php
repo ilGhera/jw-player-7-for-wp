@@ -1,5 +1,27 @@
 <?php
 /**
+ * Delete the ad tag saved for a video, only when there is something to delete
+ * The block has no meta to clean and the default tag is saved as an empty value.
+ *
+ * @param int $post_id the post id.
+ * @param int $number  the number of the video.
+ *
+ * @return void
+ */
+function jwppp_delete_saved_ad_tag( $post_id, $number ) {
+
+	if ( is_array( jwppp_player_context() ) ) {
+		return;
+	}
+
+	if ( '' !== (string) get_post_meta( $post_id, '_jwppp-ads-tag-' . $number, true ) ) {
+		delete_post_meta( $post_id, '_jwppp-ads-tag-' . $number );
+	}
+
+}
+
+
+/**
  * The advertising player code block
  * @author ilGhera
  * @package jw-player-7-for-wp/includes
@@ -71,12 +93,12 @@ function jwppp_ads_code_block( $post_id, $number ) {
 			if ( is_array( $ads_tags ) && ! empty( $ads_tags ) ) {
 				if ( ! jwppp_ads_tag_exists( $ads_tags, $jwppp_ads_tag ) ) {
 					$jwppp_ads_tag = $ads_tags[0]['url'];
-					delete_post_meta( $post_id, '_jwppp-ads-tag-' . $number );
+					jwppp_delete_saved_ad_tag( $post_id, $number );
 				}
 			} elseif ( is_string( $ads_tags ) ) {
 				if ( $jwppp_ads_tag !== $ads_tags ) {
 					$jwppp_ads_tag = $ads_tags;
-					delete_post_meta( $post_id, '_jwppp-ads-tag-' . $number );
+					jwppp_delete_saved_ad_tag( $post_id, $number );
 				}
 			}
 
