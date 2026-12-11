@@ -978,6 +978,9 @@
 				'div',
 				{ className: 'jwppp-block-fields' },
 				rows,
+				chapters.length
+					? el( 'p', { className: 'components-base-control__help' }, __( 'A chapter without an end lasts until the next one. Chapters without a title are not shown.', 'jwppp' ) )
+					: null,
 				chapters.length < MAX_CHAPTERS
 					? el(
 						Button,
@@ -1050,7 +1053,10 @@
 			);
 		}
 
-		panels.push( renderChaptersPanel( props ) );
+		/*JW Player videos have their chapters in the dashboard: this is for the self-hosted ones*/
+		if ( 'url' === attributes.mediaKind ) {
+			panels.push( renderChaptersPanel( props ) );
+		}
 
 		return panels;
 	}
@@ -1113,19 +1119,37 @@
 			pasteState[ 1 ]( false );
 			close();
 
-			/*A pasted video ID has no title yet: take it from the library*/
+			/*A pasted ID has no title yet and 8 characters can be a video or a playlist: ask the library*/
 			if ( 'media' === parsed.mediaKind && config.configured ) {
-				apiGet( '/media/' + encodeURIComponent( parsed.mediaId ) ).then( function ( item ) {
+				var pastedId = encodeURIComponent( parsed.mediaId );
+				var stillThere = function () {
 					var current = wp.data.select( 'core/block-editor' ).getBlockAttributes( props.clientId );
+					return current && current.mediaId === parsed.mediaId;
+				};
 
-					if ( item && current && current.mediaId === parsed.mediaId ) {
+				apiGet( '/media/' + pastedId ).then( function ( item ) {
+					if ( item && stillThere() ) {
 						setAttributes( {
 							title: item.title || undefined,
 							poster: item.poster || undefined,
 							duration: item.duration > 0 ? item.duration : undefined,
 						} );
 					}
-				}, function () {} );
+				}, function ( error ) {
+					if ( ! error || 'jwppp_not_found' !== error.code ) {
+						return;
+					}
+
+					apiGet( '/playlists/' + pastedId ).then( function ( item ) {
+						if ( item && stillThere() ) {
+							setAttributes( {
+								mediaKind: 'playlist',
+								playlistType: item.playlist_type || undefined,
+								title: item.title || undefined,
+							} );
+						}
+					}, function () {} );
+				} );
 			}
 		}
 

@@ -170,6 +170,34 @@ function jwppp_block_url( $value ) {
 
 
 /**
+ * Sanitize the chapters attribute
+ *
+ * @param mixed $list the chapters as saved in the post content.
+ *
+ * @return array
+ */
+function jwppp_block_normalize_chapters( $list ) {
+
+	$chapters = array();
+
+	if ( is_array( $list ) ) {
+		foreach ( array_slice( $list, 0, 50 ) as $chapter ) {
+			if ( is_array( $chapter ) ) {
+				$chapters[] = array(
+					'start' => isset( $chapter['start'] ) && is_numeric( $chapter['start'] ) ? max( 0, (float) $chapter['start'] ) : 0,
+					'end'   => isset( $chapter['end'] ) && is_numeric( $chapter['end'] ) ? max( 0, (float) $chapter['end'] ) : 0,
+					'title' => isset( $chapter['title'] ) ? jwppp_block_text( $chapter['title'] ) : '',
+				);
+			}
+		}
+	}
+
+	return $chapters;
+
+}
+
+
+/**
  * Sanitize the block attributes, the result has always all the keys
  *
  * @param mixed $attributes the attributes saved in the post content.
@@ -237,18 +265,7 @@ function jwppp_block_normalize_args( $attributes ) {
 		$ad_tag = '';
 	}
 
-	$chapters = array();
-	if ( is_array( $get( 'chapters' ) ) ) {
-		foreach ( array_slice( $get( 'chapters' ), 0, 50 ) as $chapter ) {
-			if ( is_array( $chapter ) ) {
-				$chapters[] = array(
-					'start' => isset( $chapter['start'] ) && is_numeric( $chapter['start'] ) ? max( 0, (float) $chapter['start'] ) : 0,
-					'end'   => isset( $chapter['end'] ) && is_numeric( $chapter['end'] ) ? max( 0, (float) $chapter['end'] ) : 0,
-					'title' => isset( $chapter['title'] ) ? jwppp_block_text( $chapter['title'] ) : '',
-				);
-			}
-		}
-	}
+	$chapters = jwppp_block_normalize_chapters( $get( 'chapters' ) );
 
 	$sources = array();
 	if ( is_array( $get( 'sources' ) ) ) {
@@ -329,6 +346,191 @@ function jwppp_block_ad_tag_exists( $tag ) {
 }
 
 
+/* PREMIUM-START: chapters of the self hosted videos. In the free version delete this block. */
+
+/**
+ * The signature of the chapters in the track URL: the endpoint serves only what the page itself printed
+ *
+ * @param string $payload the encoded chapters.
+ *
+ * @return string
+ */
+function jwppp_block_chapters_signature( $payload ) {
+
+	return hash_hmac( 'sha256', 'jwppp-block-chapters|' . $payload, wp_salt( 'auth' ) );
+
+}
+
+
+/**
+ * The chapters that can become WebVTT cues, in time order
+ *
+ * @param array $chapters the sanitized chapters.
+ *
+ * @return array rows of start, end and title
+ */
+function jwppp_block_chapter_rows( $chapters ) {
+
+	$rows = array();
+
+	foreach ( $chapters as $chapter ) {
+		if ( is_array( $chapter ) && ! empty( $chapter['title'] ) ) {
+			$rows[] = array( (float) $chapter['start'], (float) $chapter['end'], (string) $chapter['title'] );
+		}
+	}
+
+	usort(
+		$rows,
+		function ( $a, $b ) {
+			return $a[0] <=> $b[0];
+		}
+	);
+
+	return $rows;
+
+}
+
+
+/**
+ * The URL of the chapters track of a block: the data travels in the URL, signed, so it works wherever the block is
+ *
+ * @param array $chapters the sanitized chapters.
+ *
+ * @return string empty when there is nothing to show
+ */
+function jwppp_block_chapters_url( $chapters ) {
+
+	$rows = jwppp_block_chapter_rows( $chapters );
+
+	/*A URL has to stay short: the last chapters are the first to go*/
+	while ( $rows ) {
+
+		$payload = rtrim( strtr( base64_encode( wp_json_encode( $rows, JSON_UNESCAPED_UNICODE ) ), '+/', '-_' ), '=' ); // @codingStandardsIgnoreLine -- not obfuscation.
+
+		if ( strlen( $payload ) <= 4000 ) {
+			return add_query_arg(
+				array(
+					'jwp-block-chapters' => 1,
+					'c'                  => $payload,
+					's'                  => jwppp_block_chapters_signature( $payload ),
+				),
+				home_url( '/' )
+			);
+		}
+
+		array_pop( $rows );
+
+	}
+
+	return '';
+
+}
+
+
+/**
+ * A WebVTT timestamp
+ *
+ * @param float $seconds the time.
+ *
+ * @return string
+ */
+function jwppp_block_vtt_time( $seconds ) {
+
+	$total = (int) round( max( 0, (float) $seconds ) * 1000 );
+
+	return sprintf( '%02d:%02d:%02d.%03d', floor( $total / 3600000 ), floor( $total / 60000 ) % 60, floor( $total / 1000 ) % 60, $total % 1000 );
+
+}
+
+
+/**
+ * The WebVTT file of the chapters
+ *
+ * @param array $rows rows of start, end and title.
+ *
+ * @return string
+ */
+function jwppp_block_chapters_vtt( $rows ) {
+
+	$output = "WEBVTT\n\n";
+	$count  = count( $rows );
+
+	foreach ( array_values( $rows ) as $index => $row ) {
+
+		$start = max( 0, (float) $row[0] );
+		$end   = (float) $row[1];
+
+		/*Without a valid end the chapter lasts until the next one*/
+		if ( $end <= $start ) {
+			$end = $index + 1 < $count && (float) $rows[ $index + 1 ][0] > $start ? (float) $rows[ $index + 1 ][0] : $start + 1;
+		}
+
+		$title = trim( str_replace( '-->', '->', jwppp_block_text( (string) $row[2] ) ) );
+
+		if ( '' === $title ) {
+			continue;
+		}
+
+		$output .= 'Chapter ' . ( $index + 1 ) . "\n";
+		$output .= jwppp_block_vtt_time( $start ) . ' --> ' . jwppp_block_vtt_time( $end ) . "\n";
+		$output .= esc_html( $title ) . "\n\n";
+
+	}
+
+	return $output;
+
+}
+
+
+/**
+ * Serve the chapters of a block, only if the URL has been signed by this site
+ *
+ * @return void
+ */
+function jwppp_block_chapters_endpoint() {
+
+	if ( ! isset( $_GET['jwp-block-chapters'] ) ) { // @codingStandardsIgnoreLine -- public file, the signature is the check.
+		return;
+	}
+
+	$payload   = isset( $_GET['c'] ) && is_string( $_GET['c'] ) ? wp_unslash( $_GET['c'] ) : ''; // @codingStandardsIgnoreLine
+	$signature = isset( $_GET['s'] ) && is_string( $_GET['s'] ) ? wp_unslash( $_GET['s'] ) : ''; // @codingStandardsIgnoreLine
+
+	if ( '' === $payload || strlen( $payload ) > 4000 || ! preg_match( '/^[A-Za-z0-9_-]+$/', $payload ) || ! hash_equals( jwppp_block_chapters_signature( $payload ), $signature ) ) {
+		status_header( 403 );
+		exit;
+	}
+
+	$json = base64_decode( strtr( $payload, '-_', '+/' ), true ); // @codingStandardsIgnoreLine -- not obfuscation.
+	$rows = is_string( $json ) ? json_decode( $json, true ) : null;
+
+	if ( ! is_array( $rows ) ) {
+		status_header( 400 );
+		exit;
+	}
+
+	$clean = array();
+
+	foreach ( array_slice( $rows, 0, 50 ) as $row ) {
+		if ( is_array( $row ) && isset( $row[0], $row[1], $row[2] ) && is_numeric( $row[0] ) && is_numeric( $row[1] ) && is_string( $row[2] ) ) {
+			$clean[] = array( (float) $row[0], (float) $row[1], $row[2] );
+		}
+	}
+
+	status_header( 200 );
+	header( 'Content-Type: text/vtt; charset=utf-8' );
+	header( 'X-Content-Type-Options: nosniff' );
+	header( 'Cache-Control: public, max-age=3600' );
+
+	echo jwppp_block_chapters_vtt( $clean ); // @codingStandardsIgnoreLine -- titles are escaped in the function.
+	exit;
+
+}
+add_action( 'init', 'jwppp_block_chapters_endpoint' );
+
+/* PREMIUM-END */
+
+
 /**
  * The explicit data jwppp_player_code() uses instead of the post meta
  *
@@ -347,12 +549,13 @@ function jwppp_block_player_context( $args, $number ) {
 		$media_id .= '?search=__CONTEXTUAL__';
 	}
 
-	$meta = array(
+	$meta         = array(
 		'_jwppp-video-url-' . $number     => $media_id,
 		'_jwppp-video-title-' . $number   => $args['title'],
 		'_jwppp-choose-player-' . $number => $args['playerId'],
 		'_jwppp-ads-tag-' . $number       => $args['adTag'],
 	);
+	$chapters_url = '';
 
 	if ( $args['duration'] > 0 ) {
 		$seconds = (int) round( $args['duration'] );
@@ -392,17 +595,76 @@ function jwppp_block_player_context( $args, $number ) {
 				$meta[ '_jwppp-' . $number . '-source-' . ( $index + 1 ) . '-label' ] = $source['label'];
 			}
 		}
+
+		/* PREMIUM-START */
+		$chapters_url = jwppp_block_chapters_url( $args['chapters'] );
+
+		if ( $chapters_url ) {
+			$meta[ '_jwppp-add-chapters-' . $number ]       = 1;
+			$meta[ '_jwppp-chapters-subtitles-' . $number ] = 'chapters';
+			$meta[ '_jwppp-chapters-number-' . $number ]    = count( jwppp_block_chapter_rows( $args['chapters'] ) );
+		}
+		/* PREMIUM-END */
 	}
 
 	return array(
-		'meta'        => $meta,
-		'is_playlist' => $is_playlist,
-		'options'     => array(
+		'meta'         => $meta,
+		'chapters_url' => $chapters_url,
+		'is_playlist'  => $is_playlist,
+		'options'      => array(
 			'autostart' => $args['autostart'],
 			'mute'      => $args['mute'],
 			'repeat'    => $args['repeat'],
 		),
 	);
+
+}
+
+
+/**
+ * Tell if an 8 characters ID is a video or a playlist, like the shortcode does
+ * The answer is kept in a transient: the check is one public CDN request per ID, not one per page view.
+ *
+ * @param string $media_id the ID.
+ *
+ * @return string media or playlist
+ */
+function jwppp_block_resolve_kind( $media_id ) {
+
+	$key    = 'jwppp_blk_kind_' . md5( $media_id );
+	$cached = get_transient( $key );
+
+	if ( 'playlist' === $cached ) {
+		return 'playlist';
+	}
+
+	if ( in_array( $cached, array( 'media', 'unknown' ), true ) ) {
+		return 'media';
+	}
+
+	if ( get_option( 'jwppp-secure-video-urls' ) && function_exists( 'jwppp_get_signed_url' ) ) {
+		$url = jwppp_get_signed_url( $media_id, false, false, true );
+	} else {
+		$url = 'https://cdn.jwplayer.com/v2/playlists/' . $media_id;
+	}
+
+	$response = wp_remote_get( // @codingStandardsIgnoreLine -- for non-VIP environments
+		$url,
+		array( 'timeout' => (int) apply_filters( 'jwppp_block_kind_timeout', 3 ) )
+	);
+
+	$code = is_wp_error( $response ) ? 0 : (int) wp_remote_retrieve_response_code( $response );
+
+	if ( 200 === $code ) {
+		set_transient( $key, 'playlist', DAY_IN_SECONDS );
+
+		return 'playlist';
+	}
+
+	/*Not found: it is a video. Any other answer is not a verdict, the next try is soon*/
+	set_transient( $key, 404 === $code ? 'media' : 'unknown', 404 === $code ? HOUR_IN_SECONDS : MINUTE_IN_SECONDS );
+
+	return 'media';
 
 }
 
@@ -435,6 +697,11 @@ function jwppp_block_render( $attributes, $content = '', $block = null ) {
 
 	if ( '' === $args['mediaId'] ) {
 		return '';
+	}
+
+	/*A playlist ID pasted as a video: the block does not know it, JW does*/
+	if ( 'media' === $args['mediaKind'] && jwppp_block_resolve_kind( $args['mediaId'] ) === 'playlist' ) {
+		$args['mediaKind'] = 'playlist';
 	}
 
 	/*Numbers from 1001, they never overlap the ones of the meta box*/

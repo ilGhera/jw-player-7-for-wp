@@ -73,6 +73,11 @@ function jwppp_player_library_needed( $player_id ) {
 		return true;
 	}
 
+	/*Plugins and themes can render the content in the head (e.g. for a description) and throw it away: only what is rendered after the head can be considered printed*/
+	if ( ! did_action( 'wp_head' ) || doing_action( 'wp_head' ) ) {
+		return true;
+	}
+
 	if ( isset( $printed[ $player_id ] ) ) {
 		return false;
 	}
@@ -346,8 +351,11 @@ function jwppp_player_code( $p, $n, $ar, $width, $height, $pl_autostart, $pl_mut
 					$carousel_style = sanitize_text_field( get_option( 'jwppp-playlist-carousel-style' ) );
 					$playlist_id = $security_urls ? jwppp_get_signed_url( $jwppp_video_url, true, $contextual, true ) : $jwppp_video_url;
 
+					/*Everything that is not a number goes into the script as a JSON string*/
+					$js_flags = JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT;
+
 					echo "var e = new XMLHttpRequest;\n";
-					echo "e.onreadystatechange = function() { 4 === e.readyState && (e.status >= 200 && JSON.parse(e.responseText).widgets.forEach(function(e) { outPlayerWidget(e) })) }, e.open('GET', '" . home_url() . "?jwp-carousel-config=1&playlist-id=' + encodeURIComponent('$playlist_id') + '&player-id=" . intval( $this_video ) . "&carousel-style=' + encodeURIComponent( '$carousel_style' ), !0), e.send()\n";
+					echo "e.onreadystatechange = function() { 4 === e.readyState && (e.status >= 200 && JSON.parse(e.responseText).widgets.forEach(function(e) { outPlayerWidget(e) })) }, e.open('GET', " . wp_json_encode( home_url() . '?jwp-carousel-config=1&playlist-id=', $js_flags ) . " + encodeURIComponent(" . wp_json_encode( $playlist_id, $js_flags ) . ") + '&player-id=" . intval( $this_video ) . "&carousel-style=' + encodeURIComponent(" . wp_json_encode( $carousel_style, $js_flags ) . "), !0), e.send()\n";
 				}
 			echo '</script>';
 		echo '</div>';
@@ -563,7 +571,9 @@ function jwppp_player_code( $p, $n, $ar, $width, $height, $pl_autostart, $pl_mut
 								}
 							} else {
 								echo "{\n";
-								echo "file:" . wp_json_encode( home_url() . '?jwp-chapters=1&id=' . $p_id . '&number=' . $number, JSON_UNESCAPED_SLASHES ) . ",\n";
+								/*The block has no post meta to read: its chapters travel in a signed URL*/
+								$chapters_file = is_array( $block_context ) && ! empty( $block_context['chapters_url'] ) ? $block_context['chapters_url'] : home_url() . '?jwp-chapters=1&id=' . $p_id . '&number=' . $number;
+								echo "file:" . wp_json_encode( $chapters_file, JSON_UNESCAPED_SLASHES | JSON_HEX_TAG ) . ",\n";
 								if ( 'chapters' === $jwppp_chapters_subtitles ) {
 									echo "kind:'chapters'\n";
 								} else if ( 'subtitles' === $jwppp_chapters_subtitles ) {
