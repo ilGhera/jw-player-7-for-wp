@@ -1,0 +1,63 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "jwppp/player",
+	"title": "JW Player",
+	"category": "media",
+	"icon": "video-alt3",
+	"description": "Add a video or a playlist from your JW Player library.",
+	"keywords": [ "jw", "jwx", "video" ],
+	"textdomain": "jwppp",
+	"usesContext": [ "postId" ],
+	"attributes": {
+		"mediaId": {
+			"type": "string"
+		},
+		"mediaKind": {
+			"type": "string",
+			"enum": [ "media", "playlist", "url" ],
+			"default": "media"
+		},
+		"playlistType": {
+			"type": "string"
+		},
+		"title": {
+			"type": "string"
+		},
+		"poster": {
+			"type": "string"
+		},
+		"duration": {
+			"type": "number"
+		},
+		"aspectRatio": {
+			"type": "string",
+			"default": "16:9"
+		},
+		"width": {
+			"type": "string"
+		},
+		"autostart": {
+			"type": "string",
+			"enum": [ "false", "true", "viewable" ]
+		},
+		"mute": {
+			"type": "boolean"
+		},
+		"repeat": {
+			"type": "boolean"
+		}
+	},
+	"supports": {
+		"html": false,
+		"align": [ "wide", "full" ],
+		"anchor": true,
+		"className": true,
+		"spacing": {
+			"margin": true,
+			"padding": true
+		}
+	},
+	"editorScript": "file:./editor.js",
+	"editorStyle": "file:./editor.css"
+}
