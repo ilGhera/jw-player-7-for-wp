@@ -43,6 +43,7 @@ function jwppp_load() {
 	include( JWPPP_ADMIN . 'jwppp-admin.php' );
 	include( JWPPP_INCLUDES . 'jwppp-functions.php' );
 	include( JWPPP_DIR . 'jw-widget/jwppp-carousel-config.php' );
+	include( JWPPP_INCLUDES . 'block/jwppp-block.php' );
 
 }
 add_action( 'plugins_loaded', 'jwppp_load', 100 );
