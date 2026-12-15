@@ -949,7 +949,8 @@ function jwppp_add_player( $content ) {
 
 	$jwppp_videos = jwppp_get_post_videos( $post->ID );
 
-    if ( $jwppp_videos ) {
+	/*With the shortcode only nothing is rendered here: a discarded player would take the id of the shortcode*/
+	if ( $jwppp_videos && in_array( get_option( 'jwppp-position' ), array( 'after-content', 'before-content' ), true ) ) {
 		$video = null;
 
 		ob_start();
