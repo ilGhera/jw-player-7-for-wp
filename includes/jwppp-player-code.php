@@ -58,7 +58,7 @@ function jwppp_player_meta( $post_id, $key, $single = false ) {
 
 /**
  * Tell if the player library script has to be printed
- * Always true for shortcodes and meta box, once per player for the block
+ * Same for blocks, shortcodes and meta box: once per page for every library
  *
  * @param string $player_id the player id.
  *
@@ -66,23 +66,24 @@ function jwppp_player_meta( $post_id, $key, $single = false ) {
  */
 function jwppp_player_library_needed( $player_id ) {
 
-	static $printed = array();
+	static $last = null;
 
-	/*Excerpts render the blocks but their HTML is thrown away: the library has to be printed again later*/
-	if ( ! is_array( jwppp_player_context() ) || doing_filter( 'get_the_excerpt' ) ) {
+	/*Excerpts render the players but their HTML is thrown away: the library has to be printed again later*/
+	if ( doing_filter( 'get_the_excerpt' ) || doing_action( 'wp_head' ) ) {
 		return true;
 	}
 
-	/*Plugins and themes can render the content in the head (e.g. for a description) and throw it away: only what is rendered after the head can be considered printed*/
-	if ( ! did_action( 'wp_head' ) || doing_action( 'wp_head' ) ) {
+	/*Plugins and themes can render the content in the head (e.g. for a description) and throw it away. Before the head only the block themes render what is then printed: the template is built first*/
+	if ( ! did_action( 'wp_head' ) && ! ( did_action( 'template_redirect' ) && function_exists( 'wp_is_block_theme' ) && wp_is_block_theme() ) ) {
 		return true;
 	}
 
-	if ( isset( $printed[ $player_id ] ) ) {
+	/*A library replaces the previous one in the page: a player has to find its own when it is set up*/
+	if ( $last === $player_id ) {
 		return false;
 	}
 
-	$printed[ $player_id ] = true;
+	$last = $player_id;
 
 	return true;
 
