@@ -57,28 +57,38 @@ function jwppp_player_meta( $post_id, $key, $single = false ) {
 
 
 /**
- * Tell if the player library script has to be printed
- * Same for blocks, shortcodes and meta box: once per page for every library
- *
- * @param string $player_id the player id.
+ * Tell if what is being rendered ends up in the page
+ * Excerpts and the head are rendered to be thrown away. Before the head only the block themes render what is printed later: the template is built first
  *
  * @return bool
  */
-function jwppp_player_library_needed( $player_id ) {
+function jwppp_player_output_is_kept() {
+
+	if ( doing_filter( 'get_the_excerpt' ) || doing_action( 'wp_head' ) ) {
+		return false;
+	}
+
+	if ( did_action( 'wp_head' ) ) {
+		return true;
+	}
+
+	return did_action( 'template_redirect' ) && function_exists( 'wp_is_block_theme' ) && wp_is_block_theme();
+
+}
+
+
+/**
+ * Keep track of the library printed last in the page
+ * A library replaces the previous one: a player has to find its own when it is set up, so a library is skipped only if it is the last one printed
+ *
+ * @param string $player_id the player id.
+ *
+ * @return bool true if the library has to be printed
+ */
+function jwppp_player_library_track( $player_id ) {
 
 	static $last = null;
 
-	/*Excerpts render the players but their HTML is thrown away: the library has to be printed again later*/
-	if ( doing_filter( 'get_the_excerpt' ) || doing_action( 'wp_head' ) ) {
-		return true;
-	}
-
-	/*Plugins and themes can render the content in the head (e.g. for a description) and throw it away. Before the head only the block themes render what is then printed: the template is built first*/
-	if ( ! did_action( 'wp_head' ) && ! ( did_action( 'template_redirect' ) && function_exists( 'wp_is_block_theme' ) && wp_is_block_theme() ) ) {
-		return true;
-	}
-
-	/*A library replaces the previous one in the page: a player has to find its own when it is set up*/
 	if ( $last === $player_id ) {
 		return false;
 	}
@@ -88,6 +98,85 @@ function jwppp_player_library_needed( $player_id ) {
 	return true;
 
 }
+
+
+/**
+ * Tell if the player library script has to be printed
+ * Same for blocks, shortcodes and meta box: once per page for every library
+ *
+ * @param string $player_id the player id.
+ *
+ * @return bool
+ */
+function jwppp_player_library_needed( $player_id ) {
+
+	/*In the content, blocks, meta box and shortcodes are not rendered in the order they appear: jwppp_player_libraries_once() cleans up at the end*/
+	if ( doing_filter( 'the_content' ) || ! jwppp_player_output_is_kept() ) {
+		return true;
+	}
+
+	return jwppp_player_library_track( $player_id );
+
+}
+
+
+/**
+ * Print the library script of a player
+ *
+ * @param string $player_id the player id.
+ *
+ * @return void
+ */
+function jwppp_player_library_script( $player_id ) {
+
+	if ( ! $player_id || ! jwppp_player_library_needed( $player_id ) ) {
+		return;
+	}
+
+	if ( get_option( 'jwppp-secure-player-embeds' ) ) {
+		$src = jwppp_get_signed_embed( $player_id );
+	} else {
+		$src = "https://content.jwplatform.com/libraries/$player_id.js";
+	}
+
+	echo '<script type="text/javascript" src="' . esc_url( $src ) . '" data-jwppp-library="' . esc_attr( $player_id ) . '"></script>';
+
+}
+
+
+/**
+ * The content is the only place where the players are not rendered in the order they appear: the libraries repeated in a row are removed from the final HTML
+ *
+ * @param string $content the content.
+ *
+ * @return string
+ */
+function jwppp_player_libraries_once( $content ) {
+
+	if ( ! is_string( $content ) || false === strpos( $content, 'data-jwppp-library' ) || ! jwppp_player_output_is_kept() ) {
+		return $content;
+	}
+
+	/*The content of another post rendered inside this one is cleaned with it*/
+	$filters = isset( $GLOBALS['wp_current_filter'] ) && is_array( $GLOBALS['wp_current_filter'] ) ? $GLOBALS['wp_current_filter'] : array();
+	$passes  = array_count_values( $filters );
+
+	if ( isset( $passes['the_content'] ) && $passes['the_content'] > 1 ) {
+		return $content;
+	}
+
+	$cleaned = preg_replace_callback(
+		'#<script type="text/javascript" src="[^"]*" data-jwppp-library="([A-Za-z0-9]+)"></script>#',
+		function ( $match ) {
+			return jwppp_player_library_track( $match[1] ) ? $match[0] : '';
+		},
+		$content
+	);
+
+	return null === $cleaned ? $content : $cleaned;
+
+}
+add_filter( 'the_content', 'jwppp_player_libraries_once', 99999 );
 
 
 /**
@@ -305,9 +394,6 @@ function jwppp_player_code( $p, $n, $ar, $width, $height, $pl_autostart, $pl_mut
 	/*Specific video element defined by his number and the post id*/
 	$this_video = $p_id . $number;
 
-	/*Check if the security option is activated*/
-	$security_embeds = get_option( 'jwppp-secure-player-embeds' );
-
 	if ( $dashboard_player && ! $sh_video && $jwppp_video_url ) {
 
 		$instance_id = jwppp_player_instance_id( $this_video );
@@ -355,16 +441,8 @@ function jwppp_player_code( $p, $n, $ar, $width, $height, $pl_autostart, $pl_mut
 			/*Playlist carousel*/
 			$jwppp_playlist_carousel ? jwppp_playlist_carousel( $instance_id ) : '';
 
-            /* Do not duplicate the main player */
-            if ( $choose_player && jwppp_player_library_needed( $choose_player ) ) {
-
-                /*Player choose - library*/
-                if ( $security_embeds ) {
-                    echo '<script type="text/javascript" src="' . esc_url( jwppp_get_signed_embed( $choose_player ) ) . '"></script>';
-                } else {
-                    echo '<script type="text/javascript" src="' . esc_url( "https://content.jwplatform.com/libraries/$choose_player.js" ) . '"></script>';
-                }
-            }
+			/*Player choose - library, once per page*/
+			jwppp_player_library_script( $choose_player );
 
 			echo "<script type='text/javascript'>\n";
 				echo "var playerInstance_" . $instance_id . " = jwplayer( " . wp_json_encode( "jwppp-video-" . $instance_id ) . " );\n";
@@ -450,18 +528,9 @@ function jwppp_player_code( $p, $n, $ar, $width, $height, $pl_autostart, $pl_mut
 			echo "</div>\n";
 
 			if ( $dashboard_player ) {
-                
-                /* Do not duplicate the main player */
-                if ( $choose_player && jwppp_player_library_needed( $choose_player ) ) {
 
-                    /*Player choose - library*/
-                    if ( $security_embeds ) {
-                        echo '<script type="text/javascript" src="' . esc_url( jwppp_get_signed_embed( $choose_player ) ) . '"></script>';
-                    } else {
-                        echo '<script type="text/javascript" src="' . esc_url( "https://content.jwplatform.com/libraries/$choose_player.js" ) . '"></script>';
-                    }
-
-                }
+				/*Player choose - library, once per page*/
+				jwppp_player_library_script( $choose_player );
 
 			}
 
