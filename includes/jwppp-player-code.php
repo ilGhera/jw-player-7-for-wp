@@ -91,11 +91,31 @@ function jwppp_player_library_needed( $player_id ) {
 
 
 /**
- * Player options set in the block, the cloud players don't get them from the post meta
+ * Size of the players rendered by the block: the container sets the width, the aspect ratio is the one chosen in the block
+ * The setup options win over the configuration of the cloud players
+ *
+ * @param string $ar the aspect ratio of the block.
  *
  * @return void
  */
-function jwppp_player_block_options() {
+function jwppp_player_block_dimensions( $ar ) {
+
+	$ar = is_string( $ar ) && preg_match( '/^\d{1,3}:\d{1,3}$/', $ar ) ? $ar : '16:9';
+
+	echo "width: \"100%\",\n";
+	echo 'aspectratio: ' . wp_json_encode( $ar ) . ",\n";
+
+}
+
+
+/**
+ * Player options set in the block, the cloud players don't get them from the post meta
+ *
+ * @param string $ar the aspect ratio of the block.
+ *
+ * @return void
+ */
+function jwppp_player_block_options( $ar = '16:9' ) {
 
 	$context = jwppp_player_context();
 	$options = is_array( $context ) && isset( $context['options'] ) && is_array( $context['options'] ) ? $context['options'] : array();
@@ -113,6 +133,8 @@ function jwppp_player_block_options() {
 	if ( ! empty( $options['repeat'] ) ) {
 		echo "repeat: true,\n";
 	}
+
+	jwppp_player_block_dimensions( $ar );
 
 }
 
@@ -340,7 +362,7 @@ function jwppp_player_code( $p, $n, $ar, $width, $height, $pl_autostart, $pl_mut
 
 				/*Options set in the block*/
 				if ( is_array( $block_context ) ) {
-					jwppp_player_block_options();
+					jwppp_player_block_options( $ar );
 				}
 
 				/*Ads block*/
@@ -649,10 +671,17 @@ function jwppp_player_code( $p, $n, $ar, $width, $height, $pl_autostart, $pl_mut
 					}
 				}
 
-						/*Options available only with self-hosted player*/
+				/*Size set by the block, with every kind of player*/
+				if ( is_array( $block_context ) ) {
+
+					jwppp_player_block_dimensions( $ar );
+
+				}
+
+				/*Options available only with self-hosted player*/
 				if ( ! $dashboard_player ) {
 
-					echo esc_html( jwppp_sh_player_option( $ar, $width, $height ) );
+					echo esc_html( jwppp_sh_player_option( $ar, $width, $height, is_array( $block_context ) ) );
 
 				}
 

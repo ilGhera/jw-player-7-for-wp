@@ -7,9 +7,10 @@
  * @param  string $ar     aspect ratio
  * @param  string $width  the player width
  * @param  string $height the player height
+ * @param  bool   $sized  the size is already set, the plugin options don't apply
  * @return string         the block code
  */
-function jwppp_sh_player_option( $ar = '', $width = '', $height = '' ) {
+function jwppp_sh_player_option( $ar = '', $width = '', $height = '', $sized = false ) {
 
 	/*Get the options*/
 	$jwppp_method_dimensions = sanitize_text_field( get_option( 'jwppp-method-dimensions' ) );
@@ -67,7 +68,11 @@ function jwppp_sh_player_option( $ar = '', $width = '', $height = '' ) {
 	/*Player code*/
 
 	/*Player dimensions*/
-	if ( $width && $height ) {
+	if ( $sized ) {
+
+		/*The size is already in the setup: nothing to add*/
+
+	} elseif ( $width && $height ) {
 
 		echo "width: " . wp_json_encode( $width ) . ",\n";
 		echo "height: " . wp_json_encode( $height ) . ",\n";
