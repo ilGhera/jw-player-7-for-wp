@@ -16,6 +16,20 @@
 	margin: 12px 0 0;
 }
 
+/* Notice actions: below the text with some air, compact buttons */
+.jwppp-block-notice .components-notice__actions {
+	margin-top: 8px;
+}
+
+.jwppp-block-notice .components-notice__action.components-button {
+	height: 26px;
+	min-height: 26px;
+	margin: 0;
+	padding: 0 10px;
+	font-size: 12px;
+	line-height: 1;
+}
+
 .jwppp-block-paste {
 	width: 100%;
 	max-width: 480px;
