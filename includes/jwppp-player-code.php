@@ -37,6 +37,156 @@ function jwppp_get_container_style( $width = '', $height = '' ) {
 
 
 /**
+ * Set or read the explicit data of the video being rendered by the block
+ *
+ * @param array|null|false $context array to set it, null to reset it, false to read it.
+ *
+ * @return array|null
+ */
+function jwppp_player_context( $context = false ) {
+
+	static $current = null;
+
+	if ( false !== $context ) {
+		$current = $context;
+	}
+
+	return $current;
+
+}
+
+
+/**
+ * Read a video meta from the post or, rendering the block, from its explicit data
+ *
+ * @param int    $post_id the post id.
+ * @param string $key     the meta key.
+ * @param bool   $single  same as get_post_meta().
+ *
+ * @return mixed
+ */
+function jwppp_player_meta( $post_id, $key, $single = false ) {
+
+	$context = jwppp_player_context();
+
+	if ( is_array( $context ) ) {
+
+		$meta = isset( $context['meta'] ) && is_array( $context['meta'] ) ? $context['meta'] : array();
+
+		if ( array_key_exists( $key, $meta ) ) {
+			return $single ? $meta[ $key ] : array( $meta[ $key ] );
+		}
+
+		return $single ? '' : array();
+
+	}
+
+	return get_post_meta( $post_id, $key, $single );
+
+}
+
+
+/**
+ * Tell if what is being rendered ends up in the page
+ * Excerpts and the head are rendered to be thrown away. Before the head only the block themes render what is printed later: the template is built first
+ *
+ * @return bool
+ */
+function jwppp_player_output_is_kept() {
+
+	if ( doing_filter( 'get_the_excerpt' ) || doing_action( 'wp_head' ) ) {
+		return false;
+	}
+
+	if ( did_action( 'wp_head' ) ) {
+		return true;
+	}
+
+	return did_action( 'template_redirect' ) && function_exists( 'wp_is_block_theme' ) && wp_is_block_theme();
+
+}
+
+
+/**
+ * A unique id for the player of the page: a video can be in the page twice, e.g. shortcode and meta box
+ *
+ * @param int $video the post id followed by the number of the video.
+ *
+ * @return string the same number the first time, then a suffix
+ */
+function jwppp_player_instance_id( $video ) {
+
+	static $used = array();
+
+	$video = intval( $video );
+
+	/*What is thrown away (head, excerpts) must not take the id of the player that is printed later*/
+	if ( ! jwppp_player_output_is_kept() ) {
+		return (string) $video;
+	}
+
+	if ( ! isset( $used[ $video ] ) ) {
+		$used[ $video ] = 1;
+
+		return (string) $video;
+	}
+
+	$used[ $video ]++;
+
+	return $video . '_' . $used[ $video ];
+
+}
+
+
+/**
+ * Size of the players rendered by the block: the container sets the width, the aspect ratio is the one chosen in the block
+ *
+ * @param string $ar the aspect ratio of the block.
+ *
+ * @return void
+ */
+function jwppp_player_block_dimensions( $ar ) {
+
+	$ar = is_string( $ar ) && preg_match( '/^\d{1,3}:\d{1,3}$/', $ar ) ? $ar : '16:9';
+
+	echo "width: \"100%\",\n";
+	echo 'aspectratio: ' . wp_json_encode( $ar ) . ",\n";
+
+}
+
+
+/**
+ * Player options set in the block, they are not in the post meta
+ *
+ * @param string $ar the aspect ratio of the block.
+ *
+ * @return void
+ */
+function jwppp_player_block_options( $ar = '16:9' ) {
+
+	$context = jwppp_player_context();
+	$options = is_array( $context ) && isset( $context['options'] ) && is_array( $context['options'] ) ? $context['options'] : array();
+
+	if ( isset( $options['autostart'] ) && 'true' === $options['autostart'] ) {
+		echo "autostart: true,\n";
+	} elseif ( isset( $options['autostart'] ) && 'viewable' === $options['autostart'] ) {
+		echo "autostart: \"viewable\",\n";
+	}
+
+	if ( ! empty( $options['mute'] ) ) {
+		echo "mute: true,\n";
+	}
+
+	if ( ! empty( $options['repeat'] ) ) {
+		echo "repeat: true,\n";
+	}
+
+	jwppp_player_block_dimensions( $ar );
+
+}
+
+
+/**
  * The player code block
  *
  * @author ilGhera
@@ -52,9 +202,14 @@ function jwppp_get_container_style( $width = '', $height = '' ) {
  * @param  int    $pl_autostart the autostart option for playlists
  * @param  int    $pl_mute      the mute option for playlists
  * @param  int    $pl_repeat    the repeat option for playlists
+ * @param  array  $block_args   optional explicit data from the JW Player block, used instead of the post meta
  * @return string               the block of code
  */
-function jwppp_player_code( $p, $n, $ar, $width, $height, $pl_autostart, $pl_mute, $pl_repeat ) {
+function jwppp_player_code( $p, $n, $ar, $width, $height, $pl_autostart, $pl_mute, $pl_repeat, $block_args = null ) {
+
+	/*Explicit data from the block, null for shortcodes and meta box*/
+	$block_context = is_array( $block_args ) ? $block_args : null;
+	jwppp_player_context( $block_context );
 
 	/*Is it a dashboard player?*/
 	$dashboard_player = is_dashboard_player();
@@ -84,16 +239,16 @@ function jwppp_player_code( $p, $n, $ar, $width, $height, $pl_autostart, $pl_mut
 	foreach ( $videos as $number ) {
 
 		/*Video url or media id*/
-		$jwppp_video_url = get_post_meta( $p_id, '_jwppp-video-url-' . $number, true );
+		$jwppp_video_url = jwppp_player_meta( $p_id, '_jwppp-video-url-' . $number, true );
 		$contextual      = false !== strpos( $jwppp_video_url, '__CONTEXTUAL__' ) ? true : false;
 
 		/*Is video self hosted?*/
 		$sh_video = strrpos( $jwppp_video_url, 'http' ) === 0 ? true : false;
 
 		/*Playlist carousel*/
-		$jwppp_playlist_carousel = get_post_meta( $p_id, '_jwppp-playlist-carousel-' . $number, true );
-		$video_title             = get_post_meta( $p_id, '_jwppp-video-title-' . $number, true );
-		$video_description       = get_post_meta( $p_id, '_jwppp-video-description-' . $number, true );
+		$jwppp_playlist_carousel = jwppp_player_meta( $p_id, '_jwppp-playlist-carousel-' . $number, true );
+		$video_title             = jwppp_player_meta( $p_id, '_jwppp-video-title-' . $number, true );
+		$video_description       = jwppp_player_meta( $p_id, '_jwppp-video-description-' . $number, true );
 
 		/*Video image*/
 		$video_image = jwppp_get_poster_image( $p_id, $jwppp_video_url );
@@ -112,8 +267,8 @@ function jwppp_player_code( $p, $n, $ar, $width, $height, $pl_autostart, $pl_mut
 
 		if ( ! $dashboard_player || $sh_video ) {
 
-			$jwppp_activate_media_type = get_post_meta( $p_id, '_jwppp-activate-media-type-' . $number, true );
-			$jwppp_media_type          = get_post_meta( $p_id, '_jwppp-media-type-' . $number, true );
+			$jwppp_activate_media_type = jwppp_player_meta( $p_id, '_jwppp-activate-media-type-' . $number, true );
+			$jwppp_media_type          = jwppp_player_meta( $p_id, '_jwppp-media-type-' . $number, true );
 
 			/*Embed option*/
 			$jwppp_embed_video  = sanitize_text_field( get_option( 'jwppp-embed-video' ) );
@@ -136,15 +291,21 @@ function jwppp_player_code( $p, $n, $ar, $width, $height, $pl_autostart, $pl_mut
 
 	if ( $dashboard_player && ! $sh_video && $jwppp_video_url ) {
 
+		$instance_id = jwppp_player_instance_id( $this_video );
+
 		/*Video*/
 		$self_content = strpos( $jwppp_video_url, 'http' );
 
 		/*Output the player*/
-		echo "<div id='jwppp-video-box-" . intval( $this_video ) . "' class='jwppp-video-box' itemprop='video' itemscope itemtype='http://schema.org/VideoObject' data-video='" . esc_attr( $n ) . "' style=\"margin: 1rem 0;\">\n";
+		echo "<div id='jwppp-video-box-" . $instance_id . "' class='jwppp-video-box' itemprop='video' itemscope itemtype='http://schema.org/VideoObject' data-video='" . esc_attr( $n ) . "' style=\"margin: 1rem 0;\">\n";
 
-			$is_cloud_playlist = is_cloud_playlist( $p_id, $n, $jwppp_video_url );
-			$content_url       = $is_cloud_playlist ? 'https://cdn.jwplayer.com/v2/playlists/' . $jwppp_video_url : 'https://cdn.jwplayer.com/v2/media/' . $jwppp_video_url;
-			$video_duration    = get_duration_iso_format( get_post_meta( $p_id, '_jwppp-video-duration-' . $number, true ) );
+			if ( is_array( $block_context ) ) {
+				$is_cloud_playlist = ! empty( $block_context['is_playlist'] );
+			} else {
+				$is_cloud_playlist = is_cloud_playlist( $p_id, $n, $jwppp_video_url );
+			}
+			$content_url    = $is_cloud_playlist ? 'https://cdn.jwplayer.com/v2/playlists/' . $jwppp_video_url : 'https://cdn.jwplayer.com/v2/media/' . $jwppp_video_url;
+			$video_duration = get_duration_iso_format( jwppp_player_meta( $p_id, '_jwppp-video-duration-' . $number, true ) );
 
 			echo $itemprop_title ? "<meta itemprop='name' content='" . esc_attr( $itemprop_title ) . "'/>\n" : null;
 			echo $itemprop_description ? "<meta itemprop='description' content='" . esc_attr( $itemprop_description ) . "'/>\n" : null;
@@ -153,7 +314,7 @@ function jwppp_player_code( $p, $n, $ar, $width, $height, $pl_autostart, $pl_mut
 			echo "<meta itemprop='uploadDate' content='" . esc_attr( get_the_date( 'c', $p_id ) ) . "'/>\n";
 			echo "<meta itemprop='contentUrl' content='" . esc_attr( $content_url ) . "'/>\n";
 
-			echo "<div id='jwppp-video-" . intval( $this_video ) . "' class='jwplayer'>";
+			echo "<div id='jwppp-video-" . $instance_id . "' class='jwplayer'>";
 
 				/*Loading the player text*/
 				echo esc_html( __( 'Loading the player...', 'jwppp' ) );
@@ -161,8 +322,8 @@ function jwppp_player_code( $p, $n, $ar, $width, $height, $pl_autostart, $pl_mut
 			echo "</div>\n";
 
 			echo "<script type='text/javascript'>\n";
-				echo 'var playerInstance_' . intval( $this_video ) . ' = jwplayer( ' . wp_json_encode( 'jwppp-video-' . $this_video ) . " );\n";
-				echo 'playerInstance_' . intval( $this_video ) . ".setup({\n";
+				echo 'var playerInstance_' . $instance_id . ' = jwplayer( ' . wp_json_encode( 'jwppp-video-' . $instance_id ) . " );\n";
+				echo 'playerInstance_' . $instance_id . ".setup({\n";
 
 		if ( $contextual || $is_cloud_playlist ) {
 
@@ -174,13 +335,20 @@ function jwppp_player_code( $p, $n, $ar, $width, $height, $pl_autostart, $pl_mut
 
 		}
 
+		/*Options set in the block*/
+		if ( is_array( $block_context ) ) {
+			jwppp_player_block_options( $ar );
+		}
+
 				echo "})\n";
 			echo '</script>';
 		echo '</div>';
 
 	} elseif ( $jwppp_video_url && $sh_video ) {
 
-		echo "<div id='jwppp-video-box-" . intval( $this_video ) . "' class='jwppp-video-box' itemprop='video' itemscope itemtype='http://schema.org/VideoObject' data-video='" . esc_attr( $n ) . "' style=\"margin: 1rem 0;\">\n";
+		$instance_id = jwppp_player_instance_id( $this_video );
+
+		echo "<div id='jwppp-video-box-" . $instance_id . "' class='jwppp-video-box' itemprop='video' itemscope itemtype='http://schema.org/VideoObject' data-video='" . esc_attr( $n ) . "' style=\"margin: 1rem 0;\">\n";
 
 			echo $itemprop_title ? "<meta itemprop='name' content='" . esc_attr( $itemprop_title ) . "'/>\n" : null;
 			echo $itemprop_description ? "<meta itemprop='description' content='" . esc_attr( $itemprop_description ) . "'/>\n" : null;
@@ -188,9 +356,10 @@ function jwppp_player_code( $p, $n, $ar, $width, $height, $pl_autostart, $pl_mut
 			echo "<meta itemprop='uploadDate' content='" . esc_attr( get_the_date( 'c', $p_id ) ) . "'/>\n";
 			echo "<meta itemprop='contentUrl' content='" . esc_attr( $jwppp_video_url ) . "'/>\n";
 
-			$container_style = $dashboard_player ? '' : jwppp_get_container_style( $width, $height );
+			/*The block sets the width of the player itself: no fixed space reserved*/
+			$container_style = ( $dashboard_player || is_array( $block_context ) ) ? '' : jwppp_get_container_style( $width, $height );
 
-			echo "<div id='jwppp-video-" . intval( $this_video ) . "' class='jwplayer'" . ( $container_style ? " style='" . esc_attr( $container_style ) . "'" : '' ) . '>';
+			echo "<div id='jwppp-video-" . $instance_id . "' class='jwplayer'" . ( $container_style ? " style='" . esc_attr( $container_style ) . "'" : '' ) . '>';
 
 				/*Loading the player text*/
 				echo esc_html( __( 'Loading the player...', 'jwppp' ) );
@@ -198,10 +367,10 @@ function jwppp_player_code( $p, $n, $ar, $width, $height, $pl_autostart, $pl_mut
 			echo "</div>\n";
 
 			echo "<script type='text/javascript'>\n";
-				echo 'var playerInstance_' . intval( $this_video ) . ' = jwplayer(' . wp_json_encode( 'jwppp-video-' . $this_video ) . " );\n";
-				echo 'playerInstance_' . intval( $this_video ) . ".setup({\n";
+				echo 'var playerInstance_' . $instance_id . ' = jwplayer(' . wp_json_encode( 'jwppp-video-' . $instance_id ) . " );\n";
+				echo 'playerInstance_' . $instance_id . ".setup({\n";
 		if ( $jwppp_playlist ) {
-			echo 'playlist: ' . wp_json_encode( get_post_meta( $p_id, '_jwppp-video-url-' . $number, true ), JSON_UNESCAPED_SLASHES ) . ",\n";
+			echo 'playlist: ' . wp_json_encode( jwppp_player_meta( $p_id, '_jwppp-video-url-' . $number, true ), JSON_UNESCAPED_SLASHES ) . ",\n";
 		} else {
 			if ( $jwppp_new_playlist ) {
 				$n = 0;
@@ -209,13 +378,13 @@ function jwppp_player_code( $p, $n, $ar, $width, $height, $pl_autostart, $pl_mut
 			}
 			foreach ( $videos as $number ) {
 
-				$jwppp_video_url           = get_post_meta( $p_id, '_jwppp-video-url-' . $number, true );
+				$jwppp_video_url           = jwppp_player_meta( $p_id, '_jwppp-video-url-' . $number, true );
 				$jwppp_sources_number      = 1;
-				$jwppp_source_1            = get_post_meta( $p_id, '_jwppp-' . $number . '-source-1-url', true );
-				$video_title               = get_post_meta( $p_id, '_jwppp-video-title-' . $number, true );
-				$video_description         = get_post_meta( $p_id, '_jwppp-video-description-' . $number, true );
-				$jwppp_activate_media_type = get_post_meta( $p_id, '_jwppp-activate-media-type-' . $number, true );
-				$jwppp_media_type          = get_post_meta( $p_id, '_jwppp-media-type-' . $number, true );
+				$jwppp_source_1            = jwppp_player_meta( $p_id, '_jwppp-' . $number . '-source-1-url', true );
+				$video_title               = jwppp_player_meta( $p_id, '_jwppp-video-title-' . $number, true );
+				$video_description         = jwppp_player_meta( $p_id, '_jwppp-video-description-' . $number, true );
+				$jwppp_activate_media_type = jwppp_player_meta( $p_id, '_jwppp-activate-media-type-' . $number, true );
+				$jwppp_media_type          = jwppp_player_meta( $p_id, '_jwppp-media-type-' . $number, true );
 				$jwppp_single_embed        = $jwppp_embed_video;
 
 				/*Check for a yt video*/
@@ -241,7 +410,7 @@ function jwppp_player_code( $p, $n, $ar, $width, $height, $pl_autostart, $pl_mut
 
 				if ( $jwppp_source_1 ) {
 					for ( $i = 1; $i < $jwppp_sources_number + 1; $i++ ) {
-						$source_url = get_post_meta( $p_id, '_jwppp-' . $number . '-source-' . $i . '-url', true );
+						$source_url = jwppp_player_meta( $p_id, '_jwppp-' . $number . '-source-' . $i . '-url', true );
 						if ( $source_url ) {
 							echo "{\n";
 							echo 'file: ' . wp_json_encode( $source_url, JSON_UNESCAPED_SLASHES ) . ",\n";
@@ -265,7 +434,11 @@ function jwppp_player_code( $p, $n, $ar, $width, $height, $pl_autostart, $pl_mut
 				}
 
 				/*Poster image*/
-				if ( has_post_thumbnail( $p_id ) && 1 === intval( get_option( 'jwppp-post-thumbnail' ) ) ) {
+				$block_image = is_array( $block_context ) ? jwppp_player_meta( $p_id, '_jwppp-video-image-' . $number, true ) : '';
+
+				if ( $block_image ) {
+					echo 'image: ' . wp_json_encode( $block_image, JSON_UNESCAPED_SLASHES ) . ",\n";
+				} elseif ( has_post_thumbnail( $p_id ) && 1 === intval( get_option( 'jwppp-post-thumbnail' ) ) ) {
 					echo 'image: ' . wp_json_encode( get_the_post_thumbnail_url(), JSON_UNESCAPED_SLASHES ) . ",\n";
 				} elseif ( $youtube['yes'] ) {
 					echo 'image: ' . wp_json_encode( $yt_video_image, JSON_UNESCAPED_SLASHES ) . ",\n";
@@ -325,17 +498,24 @@ function jwppp_player_code( $p, $n, $ar, $width, $height, $pl_autostart, $pl_mut
 							echo "},\n";
 		}
 
+				/*Options set in the block, with every kind of player*/
+		if ( is_array( $block_context ) ) {
+
+			jwppp_player_block_options( $ar );
+
+		}
+
 				/*Options available only with self-hosted player*/
 		if ( ! $dashboard_player ) {
 
-			echo esc_html( jwppp_sh_player_option( $ar, $width, $height ) );
+			echo esc_html( jwppp_sh_player_option( $ar, $width, $height, is_array( $block_context ) ) );
 
 		}
 
 			echo "});\n";
 
 			if ( $container_style ) {
-				echo 'playerInstance_' . intval( $this_video ) . ".on('ready', function(){ var c = document.getElementById(" . wp_json_encode( 'jwppp-video-' . $this_video ) . "); if (c) { c.style.aspectRatio = ''; } });\n";
+				echo 'playerInstance_' . $instance_id . ".on('ready', function(){ var c = document.getElementById(" . wp_json_encode( 'jwppp-video-' . $instance_id ) . "); if (c) { c.style.aspectRatio = ''; } });\n";
 			}
 
 			/*Check for a YouTube video*/
@@ -344,10 +524,10 @@ function jwppp_player_code( $p, $n, $ar, $width, $height, $pl_autostart, $pl_mut
 		if ( $is_yt['yes'] || 1 === intval( $pl_mute ) ) {
 
 			/*Volume off*/
-			echo 'playerInstance_' . intval( $this_video ) . ".on('play', function(){\n";
-				echo 'var sound_off = playerInstance_' . intval( $this_video ) . ".getMute();\n";
+			echo 'playerInstance_' . $instance_id . ".on('play', function(){\n";
+				echo 'var sound_off = playerInstance_' . $instance_id . ".getMute();\n";
 				echo "if(sound_off) {\n";
-					echo 'playerInstance_' . intval( $this_video ) . ".setVolume(0);\n";
+					echo 'playerInstance_' . $instance_id . ".setVolume(0);\n";
 				echo "}\n";
 			echo "})\n";
 
@@ -358,5 +538,8 @@ function jwppp_player_code( $p, $n, $ar, $width, $height, $pl_autostart, $pl_mut
 		echo '</div>'; // jwppp-video-box
 
 	}
+
+	/*Back to the post meta: a closed context must not leak into the next player*/
+	jwppp_player_context( null );
 
 }

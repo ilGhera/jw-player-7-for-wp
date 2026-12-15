@@ -197,6 +197,13 @@ function jwppp_meta_box_callback( $post ) {
         return;
     }
 
+	/*The post already uses the block: warn about the two interfaces, no data is changed*/
+	if ( function_exists( 'has_block' ) && has_block( 'jwppp/player', $post ) ) {
+		echo '<div class="notice notice-warning inline"><p>';
+		echo esc_html( __( 'This content already uses the JW Player block. Any video set in this box is still shown on the site, so use only one of the two to avoid duplicates. The block is the recommended way.', 'jwppp' ) );
+		echo '</p></div>';
+	}
+
 	$jwppp_videos = jwppp_get_post_videos( $post->ID );
 
 	if ( ! empty( $jwppp_videos ) ) {
@@ -534,7 +541,7 @@ add_action( 'init', 'jwppp_get_video_post_types', 0 );
  */
 function jwppp_search_yt( $jwppp_video_url = '', $number = '' ) {
 	if ( $number ) {
-		$jwppp_video_url = get_post_meta( get_the_ID(), '_jwppp-video-url-' . $number, true );
+		$jwppp_video_url = jwppp_player_meta( get_the_ID(), '_jwppp-video-url-' . $number, true );
 	}
 	$youtube1      = 'https://www.youtube.com/watch?v=';
 	$youtube2      = 'https://youtu.be/';
@@ -809,7 +816,10 @@ function jwppp_add_player( $content ) {
 
 	$jwppp_videos = jwppp_get_post_videos( $post->ID );
 
-    if ( $jwppp_videos ) {
+	/*Rendered only if the position puts it in the page: a discarded render would take the player ids of the ones in the page*/
+	$position = get_option( 'jwppp-position' );
+
+    if ( $jwppp_videos && in_array( $position, array( 'after-content', 'before-content' ), true ) ) {
 		$video = null;
 
 		ob_start();
@@ -831,7 +841,6 @@ function jwppp_add_player( $content ) {
 
 		$output = ob_get_clean();
 
-		$position = get_option( 'jwppp-position' );
 		if ( 'after-content' === $position ) {
 			$content = $content . $output;
 		} elseif ( 'before-content' === $position ) {
@@ -1003,7 +1012,7 @@ function jwppp_get_poster_image( $post_id, $video ) {
     /* Remote image URL */
     if ( $sh_video ) {
 
-        $image_url = get_post_meta( $post_id, '_jwppp-video-image-1', true );
+        $image_url = jwppp_player_meta( $post_id, '_jwppp-video-image-1', true );
 
     } else {
 
