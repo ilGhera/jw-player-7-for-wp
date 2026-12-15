@@ -192,6 +192,11 @@ function jwppp_player_instance_id( $video ) {
 
 	$video = intval( $video );
 
+	/*What is thrown away (head, excerpts) must not take the id of the player that is printed later*/
+	if ( ! jwppp_player_output_is_kept() ) {
+		return (string) $video;
+	}
+
 	if ( ! isset( $used[ $video ] ) ) {
 		$used[ $video ] = 1;
 
