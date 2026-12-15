@@ -12,7 +12,7 @@ function jwppp_carousel_config() {
 		/*Get data*/
 		$playlist_id    = isset( $_GET['playlist-id'] ) ? sanitize_text_field( wp_unslash( $_GET['playlist-id'] ) ) : '';
 		$playlist_url   = false !== strpos( $playlist_id, 'token' ) ? 'https://cdn.jwplayer.com/' . $playlist_id : 'https://cdn.jwplayer.com/v2/playlists/' . $playlist_id;
-		$player_id      = isset( $_GET['player-id'] ) ? intval( $_GET['player-id'] ) : 0;
+		$player_id      = isset( $_GET['player-id'] ) && is_string( $_GET['player-id'] ) && preg_match( '/^\d+(_\d+)?$/', $_GET['player-id'] ) ? $_GET['player-id'] : '';
 		$carousel_style = isset( $_GET['carousel-style'] ) ? json_decode( base64_decode( sanitize_text_field( wp_unslash( $_GET['carousel-style'] ) ), true ) ) : null;
 
 		/*Style - every value is sanitized, colors must be valid hex*/
