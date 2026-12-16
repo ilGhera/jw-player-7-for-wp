@@ -563,7 +563,7 @@ class JWPPP_Block_Rest {
 			return new WP_Error( 'jwppp_not_configured', __( 'Set Site ID and API v2 Secret in the plugin settings', 'jwppp' ), array( 'status' => 503 ) );
 		}
 
-		$key  = 'jwppp_blk_' . md5( $api->url . '|' . $kind . '|' . $endpoint );
+		$key  = 'jwppp_blk_d_' . md5( $api->url . '|' . $kind . '|' . $endpoint );
 		$data = get_transient( $key );
 
 		if ( is_array( $data ) ) {
@@ -604,13 +604,14 @@ class JWPPP_Block_Rest {
 		$tags     = isset( $metadata['tags'] ) && is_array( $metadata['tags'] ) ? $metadata['tags'] : array();
 
 		return array(
-			'id'       => $item['id'],
-			'title'    => isset( $metadata['title'] ) ? jwppp_block_text( $metadata['title'] ) : '',
-			'duration' => isset( $item['duration'] ) && is_numeric( $item['duration'] ) ? (float) $item['duration'] : 0,
-			'status'   => isset( $item['status'] ) ? sanitize_key( $item['status'] ) : '',
-			'poster'   => 'https://cdn.jwplayer.com/v2/media/' . $item['id'] . '/poster.jpg?width=320',
-			'tags'     => array_values( array_filter( array_map( 'jwppp_block_text', array_slice( $tags, 0, 50 ) ) ) ),
-			'created'  => isset( $item['created'] ) ? jwppp_block_text( $item['created'], 40 ) : '',
+			'id'          => $item['id'],
+			'title'       => isset( $metadata['title'] ) ? jwppp_block_text( $metadata['title'] ) : '',
+			'description' => isset( $metadata['description'] ) ? jwppp_block_description( $metadata['description'] ) : '',
+			'duration'    => isset( $item['duration'] ) && is_numeric( $item['duration'] ) ? (float) $item['duration'] : 0,
+			'status'      => isset( $item['status'] ) ? sanitize_key( $item['status'] ) : '',
+			'poster'      => 'https://cdn.jwplayer.com/v2/media/' . $item['id'] . '/poster.jpg?width=320',
+			'tags'        => array_values( array_filter( array_map( 'jwppp_block_text', array_slice( $tags, 0, 50 ) ) ) ),
+			'created'     => isset( $item['created'] ) ? jwppp_block_text( $item['created'], 40 ) : '',
 		);
 
 	}
@@ -635,6 +636,7 @@ class JWPPP_Block_Rest {
 		return array(
 			'id'            => $item['id'],
 			'title'         => isset( $metadata['title'] ) ? jwppp_block_text( $metadata['title'] ) : '',
+			'description'   => isset( $metadata['description'] ) ? jwppp_block_description( $metadata['description'] ) : '',
 			'playlist_type' => in_array( $type, jwppp_block_playlist_types(), true ) ? $type : '',
 			'created'       => isset( $item['created'] ) ? jwppp_block_text( $item['created'], 40 ) : '',
 		);
