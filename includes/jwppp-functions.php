@@ -31,7 +31,7 @@ function jwppp_add_meta_box() {
 		}
 	}
 	foreach ( $screens as $screen ) {
-		add_meta_box( 'jwppp-box', __( 'JW Player for WordPress', 'jwppp' ), 'jwppp_meta_box_callback', $screen );
+		add_meta_box( 'jwppp-box', __( 'JW Player for WordPress', 'jwppp' ), 'jwppp_meta_box_callback', $screen, 'normal', 'high' );
 	}
 }
 add_action( 'add_meta_boxes', 'jwppp_add_meta_box' );
@@ -823,6 +823,9 @@ add_shortcode( 'jwp-video', 'jwppp_player_s_code' );
  */
 function jwppp_simple_player_code( $media ) {
 
+    /*Is it a dashboard player?*/
+    $dashboard_player = is_dashboard_player();
+
     /*Is the video self hosted?*/
     $sh_video = strrpos( $media, 'http' ) === 0 ? true : false;
 
@@ -840,7 +843,7 @@ function jwppp_simple_player_code( $media ) {
 
 	/*Output the player*/
 	echo "<div id='jwppp-video-box-" . esc_attr( $attr ) . "' class='jwppp-video-box' data-video='" . esc_attr( $media ) . "' style=\"margin: 1rem 0;\">\n";
-		echo  "<div id='jwppp-video-" . esc_attr( $attr ) . "'>";
+		echo  "<div id='jwppp-video-" . esc_attr( $attr ) . "' style='" . esc_attr( jwppp_get_container_style( '', '', '', ! $dashboard_player ) ) . "'>";
 		if ( sanitize_text_field( get_option( 'jwppp-text' ) ) !== null ) {
 			echo esc_html( get_option( 'jwppp-text' ) );
 		} else {
@@ -880,15 +883,16 @@ function jwppp_simple_player_code( $media ) {
 
             }
 
-			/*Is it a dashboard player?*/
-			$dashboard_player = is_dashboard_player();
-
 			/*Options available only with self-hosted player*/
 			if ( ! $dashboard_player ) {
 				jwppp_sh_player_option();
 			}
 
 			echo "})\n";
+
+			if ( $dashboard_player ) {
+				echo "playerInstance_" . trim( wp_json_encode( $attr ), '"' ) . ".on('ready', function(){ var c = document.getElementById(" . wp_json_encode( 'jwppp-video-' . $attr ) . "); if (c) { c.style.aspectRatio = ''; } });\n";
+			}
 		echo '</script>';
 	echo "</div>\n";
 

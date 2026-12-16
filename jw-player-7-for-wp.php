@@ -6,10 +6,10 @@
  * It works with the latest version of the famous video player and it gives you full control of all the options available.
  * Player customization, social sharing and advertising are just an example.
  * Author: ilGhera
- * Version: 2.2.21
+ * Version: 2.2.22
  * Author URI: https://www.ilghera.com/
  * Requires at least: 5.0
- * Tested up to: 7.1
+ * Tested up to: 7.2
  * Text Domain: jwppp
  */
 
@@ -19,7 +19,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /*Define the plugin version*/
-define( 'JWPPP_VERSION', '2.2.21' );
+define( 'JWPPP_VERSION', '2.2.22' );
 
 /**
  * Fired on the activation.
@@ -44,7 +44,6 @@ function jwppp_premium_load() {
 	include( JWPPP_INCLUDES . 'jwppp-functions.php' );
 	include( JWPPP_INCLUDES . 'jwppp-video-chapters.php' );
 	include( JWPPP_INCLUDES . 'jwppp-related-posts.php' );
-	include( JWPPP_DIR . 'fb/jwppp-fb-player.php' );
 	include( JWPPP_DIR . 'jw-widget/jwppp-carousel-config.php' );
 	include( JWPPP_INCLUDES . 'block/jwppp-block.php' );
 

@@ -260,6 +260,73 @@ function jwppp_player_block_options( $ar = '16:9' ) {
 
 
 /**
+ * The inline style of the player container, to reserve its space before the player loads
+ * @param  string $ar     the aspect ratio of the single video
+ * @param  string $width  the width of the single video
+ * @param  string $height the height of the single video
+ * @param  bool   $custom true if the dimensions are set by the plugin (self hosted player)
+ * @param  bool   $block  true if the player is rendered by the block: its wrapper sets the width, the aspect ratio is the one of the block
+ * @return string         the style attribute value
+ */
+function jwppp_get_container_style( $ar = '', $width = '', $height = '', $custom = false, $block = false ) {
+
+	$ratio     = '16 / 9';
+	$css_width = '100%';
+	$max_width = '100%';
+
+	if ( $block ) {
+
+		if ( is_string( $ar ) && preg_match( '/^(\d{1,3}):(\d{1,3})$/', $ar, $matches ) && (int) $matches[1] > 0 && (int) $matches[2] > 0 ) {
+			$ratio = (int) $matches[1] . ' / ' . (int) $matches[2];
+		}
+	} elseif ( $custom ) {
+
+		/*Only plain numbers or px values are fixed measures: percentages and other units are not*/
+		$width_num  = preg_match( '/^\d+(px)?$/', trim( (string) $width ) ) ? absint( $width ) : 0;
+		$height_num = preg_match( '/^\d+(px)?$/', trim( (string) $height ) ) ? absint( $height ) : 0;
+
+		if ( ! $width_num || ! $height_num ) {
+
+			$width_num  = 0;
+			$height_num = 0;
+
+			/*Mirror the dimensions used by jwppp_sh_player_option(): an empty saved value means the 640x360 default*/
+			if ( 'fixed' === sanitize_text_field( get_option( 'jwppp-method-dimensions' ) ) ) {
+				$width_num  = absint( get_option( 'jwppp-player-width' ) );
+				$height_num = absint( get_option( 'jwppp-player-height' ) );
+
+				if ( ! $width_num || ! $height_num ) {
+					$width_num  = 640;
+					$height_num = 360;
+				}
+			}
+		}
+
+		if ( $width_num && $height_num ) {
+
+			$ratio     = $width_num . ' / ' . $height_num;
+			$max_width = $width_num . 'px';
+
+		} else {
+
+			$responsive_width = absint( get_option( 'jwppp-responsive-width' ) );
+			if ( $responsive_width && $responsive_width < 100 ) {
+				$css_width = $responsive_width . '%';
+			}
+
+			$ar_value = $ar ? $ar : sanitize_text_field( get_option( 'jwppp-aspectratio' ) );
+			if ( preg_match( '/^\s*(\d+(?:\.\d+)?)\s*[:\/]\s*(\d+(?:\.\d+)?)\s*$/', (string) $ar_value, $matches ) && (float) $matches[1] > 0 && (float) $matches[2] > 0 ) {
+				$ratio = $matches[1] . ' / ' . $matches[2];
+			}
+		}
+	}
+
+	return 'width:' . $css_width . ';max-width:' . $max_width . ';aspect-ratio:' . $ratio . ';';
+
+}
+
+
+/**
  * The player code block
  * @author ilGhera
  * @package jw-player-7-for-wp/includes
@@ -430,10 +497,7 @@ function jwppp_player_code( $p, $n, $ar, $width, $height, $pl_autostart, $pl_mut
             echo "<meta itemprop='uploadDate' content='" .  esc_attr( get_the_date( 'c', $p_id ) ) . "'/>\n";
             echo "<meta itemprop='contentUrl' content='" . esc_attr( $content_url ) . "'/>\n";
 
-			/*FB Instant Articles*/
-			echo '<span class="jwppp-instant" style="display: none;" data-video="' . esc_url( home_url() . "/?jwp-instant-articles=1&player=$choose_player&mediaID=$jwppp_video_url" ) . '" data-width="480" data-height="270"></span>';
-
-			echo "<div id='jwppp-video-" . $instance_id . "' class='jwplayer'>";
+			echo "<div id='jwppp-video-" . $instance_id . "' class='jwplayer' style='" . esc_attr( jwppp_get_container_style( $ar, $width, $height, false, is_array( $block_context ) ) ) . "'>";
 
 				/*Loading the player text*/
 				if ( get_option( 'jwppp-text' ) ) {
@@ -480,6 +544,7 @@ function jwppp_player_code( $p, $n, $ar, $width, $height, $pl_autostart, $pl_mut
 				jwppp_ads_code_block( $p_id, $number );
 
 				echo "})\n";
+				echo 'playerInstance_' . $instance_id . ".on('ready', function(){ var c = document.getElementById(" . wp_json_encode( 'jwppp-video-' . $instance_id ) . "); if (c) { c.style.aspectRatio = ''; } });\n";
 
 				if ( $jwppp_playlist_carousel ) {
 					$carousel_style = sanitize_text_field( get_option( 'jwppp-playlist-carousel-style' ) );
@@ -509,19 +574,10 @@ function jwppp_player_code( $p, $n, $ar, $width, $height, $pl_autostart, $pl_mut
 			/*Player definition*/
 			if ( $dashboard_player ) {
 				/*Choose player*/
-				$choose_player = jwppp_player_meta( $p_id, '_jwppp-choose-player-' . $number, true ) ? jwppp_player_meta( $p_id, '_jwppp-choose-player-' . $number, true ) : $player_parts[0];
-				/*The player used for Facebook Instant Articles*/
-				$instant_player = 'player=' . $choose_player;
-			} else {
-				/*The player used for Facebook Instant Articles*/
-				$instant_player = 'player_url=' . get_option( 'jwppp-library' );
+					$choose_player = jwppp_player_meta( $p_id, '_jwppp-choose-player-' . $number, true ) ? jwppp_player_meta( $p_id, '_jwppp-choose-player-' . $number, true ) : $player_parts[0];
 			}
 
-			/*FB Instant Articles*/
-			$instant_image = $video_image ? $video_image : get_option( 'jwppp-poster-image' );
-			echo '<span class="jwppp-instant" style="display: none;" data-video="' . esc_url( home_url() . "/?jwp-instant-articles=1&$instant_player&mediaURL=$jwppp_video_url&image=$instant_image" ) . '" data-width="480" data-height="270"></span>';
-
-			echo "<div id='jwppp-video-" . $instance_id . "' class='jwplayer'>";
+			echo "<div id='jwppp-video-" . $instance_id . "' class='jwplayer' style='" . esc_attr( jwppp_get_container_style( $ar, $width, $height, ! $dashboard_player, is_array( $block_context ) ) ) . "'>";
 
 				/*Loading the player text*/
 				if ( get_option( 'jwppp-text' ) ) {
@@ -674,7 +730,7 @@ function jwppp_player_code( $p, $n, $ar, $width, $height, $pl_autostart, $pl_mut
 								} else {
 									echo "heading: '" . esc_html( __( 'Share Video', 'jwppp' ) ) . "',\n";
 								}
-								echo "sites: ['email','facebook','twitter','pinterest','tumblr','googleplus','reddit','linkedin'],\n";
+								echo "sites: ['email','facebook','twitter','pinterest','reddit','linkedin'],\n";
 								if ( ( $jwppp_embed_video || 1 === intval( $jwppp_single_embed ) ) && ! $jwppp_playlist ) {
 									echo "code: " . wp_json_encode( "<iframe class='jwp-video-code' src='$jwppp_embed_url'  width='640'  height='360'  frameborder='0'  scrolling='auto'></iframe>", JSON_UNESCAPED_SLASHES ) . "\n";
 								}
@@ -737,7 +793,7 @@ function jwppp_player_code( $p, $n, $ar, $width, $height, $pl_autostart, $pl_mut
 						} else {
 							echo "heading: '" . esc_html( __( 'Share Video', 'jwppp' ) ) . "',\n";
 						}
-						echo "sites: ['email','facebook','twitter','pinterest','tumblr','googleplus','reddit','linkedin'],\n";
+						echo "sites: ['email','facebook','twitter','pinterest','reddit','linkedin'],\n";
 					echo "},\n";
 				}
 
@@ -790,6 +846,10 @@ function jwppp_player_code( $p, $n, $ar, $width, $height, $pl_autostart, $pl_mut
 				}
 
 			echo "});\n";
+
+			if ( $dashboard_player ) {
+				echo 'playerInstance_' . $instance_id . ".on('ready', function(){ var c = document.getElementById(" . wp_json_encode( 'jwppp-video-' . $instance_id ) . "); if (c) { c.style.aspectRatio = ''; } });\n";
+			}
 
 			/*Check for a YouTube video*/
 			$is_yt = jwppp_search_yt( '', $number );
