@@ -56,6 +56,22 @@
 	object-fit: cover;
 }
 
+.jwppp-block-poster-field {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
+
+.jwppp-block-poster-field .jwppp-block-poster {
+	position: static;
+	display: block;
+	width: 100%;
+	height: auto;
+	max-height: 160px;
+	object-fit: contain;
+	background: #f0f0f0;
+}
+
 .jwppp-block-preview__play {
 	position: relative;
 	z-index: 1;

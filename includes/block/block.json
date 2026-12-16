@@ -24,6 +24,9 @@
 		"title": {
 			"type": "string"
 		},
+		"description": {
+			"type": "string"
+		},
 		"poster": {
 			"type": "string"
 		},

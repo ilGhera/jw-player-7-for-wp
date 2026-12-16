@@ -23,12 +23,15 @@
 	var SelectControl = wp.components.SelectControl;
 	var Spinner = wp.components.Spinner;
 	var TextControl = wp.components.TextControl;
+	var TextareaControl = wp.components.TextareaControl;
 	var ToggleControl = wp.components.ToggleControl;
 	var ToolbarButton = wp.components.ToolbarButton;
 	var ToolbarGroup = wp.components.ToolbarGroup;
 
 	var BlockControls = wp.blockEditor.BlockControls;
 	var InspectorControls = wp.blockEditor.InspectorControls;
+	var MediaUpload = wp.blockEditor.MediaUpload;
+	var MediaUploadCheck = wp.blockEditor.MediaUploadCheck;
 	var useBlockProps = wp.blockEditor.useBlockProps;
 
 	/*Data from jwppp-block.php, with safe defaults*/
@@ -600,7 +603,7 @@
 		var attributes = props.attributes;
 		var item = props.info.item;
 		var kind = attributes.mediaKind;
-		var title = ( item && item.title ) || attributes.title || '';
+		var title = attributes.title || ( item && item.title ) || '';
 		var poster = attributes.poster || ( item && item.poster ) || '';
 		var duration = formatDuration( attributes.duration || ( item && item.duration ) );
 		var notices = [];
@@ -728,33 +731,98 @@
 			} )
 		);
 
+		/*Like the video box: title and description for every source, the poster only for self-hosted videos (JW ones always use their own)*/
+		controls.push(
+			el( TextControl, {
+				key: 'title',
+				label: __( 'Video title', 'jwppp' ),
+				value: attributes.title || '',
+				onChange: function ( value ) {
+					setAttributes( { title: value || undefined } );
+				},
+				__nextHasNoMarginBottom: true,
+				__next40pxDefaultSize: true,
+			} ),
+			el( TextareaControl, {
+				key: 'description',
+				label: __( 'Video description', 'jwppp' ),
+				value: attributes.description || '',
+				help: isUrl ? undefined : __( 'Title and description are used for search engines. The player shows the ones set in JW Player.', 'jwppp' ),
+				rows: 4,
+				onChange: function ( value ) {
+					setAttributes( { description: value || undefined } );
+				},
+				__nextHasNoMarginBottom: true,
+			} )
+		);
+
 		if ( isUrl ) {
-			controls.push(
-				el( TextControl, {
-					key: 'title',
-					label: __( 'Title', 'jwppp' ),
-					value: attributes.title || '',
-					onChange: function ( value ) {
-						setAttributes( { title: value || undefined } );
-					},
-					__nextHasNoMarginBottom: true,
-					__next40pxDefaultSize: true,
-				} ),
-				el( TextControl, {
-					key: 'poster',
-					label: __( 'Poster image URL', 'jwppp' ),
-					type: 'url',
-					value: attributes.poster || '',
-					onChange: function ( value ) {
-						setAttributes( { poster: value || undefined } );
-					},
-					__nextHasNoMarginBottom: true,
-					__next40pxDefaultSize: true,
-				} )
-			);
+			controls.push( renderPosterControl( props ) );
 		}
 
 		return el( PanelBody, { key: 'player', title: __( 'Player', 'jwppp' ), initialOpen: true }, el( 'div', { className: 'jwppp-block-fields' }, controls ) );
+	}
+
+	/**
+	 * Poster of a self-hosted video: from the WordPress media library or by URL, with preview and remove
+	 */
+	function renderPosterControl( props ) {
+		var poster = props.attributes.poster || '';
+		var setPoster = function ( url ) {
+			props.setAttributes( { poster: url || undefined } );
+		};
+		var picker = MediaUpload && MediaUploadCheck
+			? el(
+				MediaUploadCheck,
+				null,
+				el( MediaUpload, {
+					allowedTypes: [ 'image' ],
+					onSelect: function ( media ) {
+						setPoster( media && media.url ? media.url : '' );
+					},
+					render: function ( renderProps ) {
+						return el(
+							Button,
+							{ variant: 'secondary', onClick: renderProps.open },
+							poster ? __( 'Replace image', 'jwppp' ) : __( 'Choose from media library', 'jwppp' )
+						);
+					},
+				} )
+			)
+			: null;
+
+		return el(
+			'div',
+			{ key: 'poster', className: 'jwppp-block-poster-field' },
+			el( 'span', { className: 'components-base-control__label' }, __( 'Video poster image', 'jwppp' ) ),
+			poster ? el( PosterImage, { key: poster, src: poster } ) : null,
+			el(
+				'div',
+				{ className: 'jwppp-block-actions' },
+				picker,
+				poster
+					? el(
+						Button,
+						{
+							variant: 'tertiary',
+							isDestructive: true,
+							onClick: function () {
+								setPoster( '' );
+							},
+						},
+						__( 'Remove', 'jwppp' )
+					)
+					: null
+			),
+			el( TextControl, {
+				label: __( 'Poster image URL', 'jwppp' ),
+				type: 'url',
+				value: poster,
+				onChange: setPoster,
+				__nextHasNoMarginBottom: true,
+				__next40pxDefaultSize: true,
+			} )
+		);
 	}
 
 	function renderPlaybackPanel( props ) {
@@ -827,6 +895,7 @@
 				mediaKind: 'media',
 				playlistType: undefined,
 				title: item.title || undefined,
+				description: item.description || undefined,
 				poster: item.poster || undefined,
 				duration: item.duration > 0 ? item.duration : undefined,
 			} );
@@ -839,6 +908,7 @@
 				mediaKind: 'playlist',
 				playlistType: item.playlist_type || undefined,
 				title: item.title || undefined,
+				description: item.description || undefined,
 				poster: undefined,
 				duration: undefined,
 			} );
@@ -851,6 +921,7 @@
 				mediaKind: parsed.mediaKind,
 				playlistType: parsed.playlistType || undefined,
 				title: undefined,
+				description: undefined,
 				poster: undefined,
 				duration: undefined,
 			} );
@@ -869,6 +940,7 @@
 					if ( item && stillThere() ) {
 						setAttributes( {
 							title: item.title || undefined,
+							description: item.description || undefined,
 							poster: item.poster || undefined,
 							duration: item.duration > 0 ? item.duration : undefined,
 						} );
@@ -884,6 +956,7 @@
 								mediaKind: 'playlist',
 								playlistType: item.playlist_type || undefined,
 								title: item.title || undefined,
+								description: item.description || undefined,
 							} );
 						}
 					}, function () {} );

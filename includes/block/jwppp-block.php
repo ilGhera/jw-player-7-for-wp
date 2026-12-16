@@ -88,6 +88,25 @@ function jwppp_block_text( $value, $length = 200 ) {
 
 
 /**
+ * Sanitize a description attribute, line breaks are kept
+ *
+ * @param mixed $value  the value.
+ * @param int   $length the max length.
+ *
+ * @return string
+ */
+function jwppp_block_description( $value, $length = 5000 ) {
+
+	if ( ! is_string( $value ) ) {
+		return '';
+	}
+
+	return mb_substr( sanitize_textarea_field( $value ), 0, $length );
+
+}
+
+
+/**
  * Sanitize an http(s) URL attribute
  *
  * @param mixed $value the value.
@@ -166,6 +185,7 @@ function jwppp_block_normalize_args( $attributes ) {
 		'mediaKind'    => $kind,
 		'playlistType' => $playlist_type,
 		'title'        => jwppp_block_text( $get( 'title' ) ),
+		'description'  => jwppp_block_description( $get( 'description' ) ),
 		'poster'       => jwppp_block_url( $get( 'poster' ) ),
 		'duration'     => $duration,
 		'aspectRatio'  => $aspect_ratio,
@@ -197,8 +217,9 @@ function jwppp_block_player_context( $args, $number ) {
 	}
 
 	$meta = array(
-		'_jwppp-video-url-' . $number   => $media_id,
-		'_jwppp-video-title-' . $number => $args['title'],
+		'_jwppp-video-url-' . $number         => $media_id,
+		'_jwppp-video-title-' . $number       => $args['title'],
+		'_jwppp-video-description-' . $number => $args['description'],
 	);
 
 	if ( $args['duration'] > 0 ) {
