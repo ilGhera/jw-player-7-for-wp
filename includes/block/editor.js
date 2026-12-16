@@ -837,6 +837,7 @@
 				key: 'description',
 				label: __( 'Video description', 'jwppp' ),
 				value: attributes.description || '',
+				help: isUrl ? undefined : __( 'Title and description are used for search engines. The player shows the ones set in JW Player.', 'jwppp' ),
 				rows: 4,
 				onChange: function ( value ) {
 					setAttributes( { description: value || undefined } );
